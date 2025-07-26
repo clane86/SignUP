@@ -1,0 +1,22 @@
+# Ignore node modules and build artifacts
+node_modules/
+frontend/node_modules/
+backend/node_modules/
+
+# Production builds
+frontend/build/
+
+# Dependency lock files (optional)
+package-lock.json
+frontend/package-lock.json
+backend/package-lock.json
+
+# Logs
+*.log
+
+# VSCode and editor junk
+.vscode/
+.DS_Store
+
+# Environment variables
+.env
