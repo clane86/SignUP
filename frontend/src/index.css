@@ -1,0 +1,22 @@
+body {
+  margin: 0;
+  font-family: 'Segoe UI', 'Arial', sans-serif;
+  background: #f4f4f4;
+}
+a {
+  color: #1565c0;
+  text-decoration: none;
+}
+a:hover {
+  text-decoration: underline;
+}
+button {
+  cursor: pointer;
+}
+input, button {
+  border-radius: 6px;
+  border: 1px solid #bbb;
+}
+table, th, td {
+  border-bottom: 1px solid #ddd;
+}
