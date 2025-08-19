@@ -1,0 +1,224 @@
+/* ------- Shared SignUP UI styles ------- */
+
+:root {
+  --bg-top: #0f172a;
+  --bg-bottom: #111827;
+  --panel: rgba(2,6,23,0.85);
+  --panel-border: #1f2937;
+  --ink: #e5e7eb;
+  --ink-dim: #94a3b8;
+  --ink-accent: #93c5fd;
+  --input-bg: #0b1220;
+  --input-border: #334155;
+
+  --brand: #22c55e;
+  --brand-2: #16a34a;
+  --brand-blue: #3b82f6;
+  --brand-blue-2: #2563eb;
+
+  --radius: 12px;
+  --radius-lg: 16px;
+  --shadow-strong: 0 8px 30px rgba(0,0,0,0.35);
+  --shadow-brand: 0 6px 18px rgba(34,197,94,0.25);
+  --shadow-blue: 0 6px 18px rgba(59,130,246,0.28);
+}
+
+/* Page wrapper */
+.su-page {
+  min-height: 100vh;
+  background: linear-gradient(180deg, var(--bg-top) 0%, var(--bg-bottom) 100%);
+  color: var(--ink);
+  font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial;
+}
+
+/* Centered content width */
+.su-container { max-width: 1100px; margin: 0 auto; padding: 28px 20px 40px; }
+
+/* Header + toolbar */
+.su-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+.su-title { font-size: 26px; font-weight: 700; letter-spacing: 0.3px; }
+.su-center { text-align: center; width: 100%; }
+.su-toolbar { display: flex; gap: 10px; flex-wrap: wrap; }
+
+/* Inputs + buttons */
+.su-input {
+  background: var(--input-bg);
+  border: 1px solid var(--input-border);
+  color: var(--ink);
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  outline: none;
+  font-size: 14px;
+}
+.su-input::placeholder { color: var(--ink-dim); }
+
+.su-btn {
+  background: linear-gradient(180deg, var(--brand), var(--brand-2));
+  color: #041014;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  border: none;
+  font-weight: 700;
+  font-size: 14px;
+  cursor: pointer;
+  box-shadow: var(--shadow-brand);
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.su-btn-blue {
+  background: linear-gradient(180deg, var(--brand-blue), var(--brand-blue-2));
+  color: #eef2ff;
+  box-shadow: var(--shadow-blue);
+}
+.su-btn-ghost {
+  background: transparent;
+  color: var(--ink-accent);
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--input-border);
+  font-size: 13px;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Layout helpers */
+.su-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.su-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; margin-top: 18px; }
+.su-section { margin-bottom: 16px; }
+.su-label { margin-right: 8px; color: var(--ink-dim); font-size: 14px; }
+
+.su-color { height: 36px; width: 56px; padding: 0; border: none; border-radius: 6px; background: transparent; }
+/* If your bundler doesn't support composes, keep this block instead of 'composes:' */
+.su-select {
+  background: var(--input-bg);
+  border: 1px solid var(--input-border);
+  color: var(--ink);
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  outline: none;
+  font-size: 14px;
+}
+.su-actions { display: flex; gap: 10px; align-items: center; margin-top: 10px; }
+
+/* NEW: single-row controls for Edit page (left-aligned) */
+.su-controls-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.su-group { display: flex; align-items: center; gap: 8px; }
+
+/* Cards */
+.su-card {
+  background: var(--panel);
+  backdrop-filter: blur(6px);
+  border: 1px solid var(--panel-border);
+  border-radius: var(--radius-lg);
+  padding: 16px;
+  box-shadow: var(--shadow-strong);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.su-card-name { font-size: 16px; font-weight: 700; }
+.su-card-meta { font-size: 12px; color: var(--ink-dim); }
+.su-card-preview {
+  background: var(--input-bg);
+  border: 1px dashed var(--input-border);
+  border-radius: var(--radius);
+  padding: 10px;
+  color: #cbd5e1;
+  max-height: 120px;
+  overflow: hidden;
+  font-size: 13px;
+}
+
+/* -------- Quill (react-quill) dark theme overrides -------- */
+.ql-toolbar.ql-snow {
+  background: transparent;
+  border: 1px solid var(--input-border);
+  border-radius: var(--radius) var(--radius) 0 0;
+}
+.ql-container.ql-snow {
+  border: 1px solid var(--input-border);
+  border-top: none;
+  border-radius: 0 0 var(--radius) var(--radius);
+  background: var(--input-bg);
+  color: var(--ink);
+}
+
+/* Make icons and picker labels WHITE */
+.ql-snow .ql-stroke { stroke: #fff; }
+.ql-snow .ql-fill { fill: #fff; }
+.ql-snow .ql-picker, .ql-snow .ql-picker-label { color: #fff; }
+.ql-snow .ql-picker-options {
+  background: var(--input-bg);
+  border: 1px solid var(--input-border);
+}
+
+/* Buttons: soft hover & active */
+.ql-toolbar .ql-formats button { border-radius: 8px; }
+.ql-toolbar .ql-formats button:hover,
+.ql-toolbar .ql-formats button.ql-active {
+  background: rgba(255,255,255,0.1);
+}
+/* ----- Mobile Switcher styles ----- */
+
+.su-mobile-header { margin-bottom: 14px; }
+
+.su-switcher-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+/* Big rounded buttons for touch */
+.su-bigbtn {
+  width: 100%;
+  border: 1px solid var(--input-border);
+  border-radius: 20px;
+  padding: 18px 22px;
+  background: linear-gradient(180deg, var(--brand-blue), var(--brand-blue-2));
+  color: #eef2ff;
+  box-shadow: var(--shadow-blue);
+  text-align: center;
+  cursor: pointer;
+  transition: transform 0.05s ease-in-out, filter 0.1s ease-in-out;
+}
+.su-bigbtn:active { transform: scale(0.98); filter: brightness(0.95); }
+
+.su-bigbtn-active {
+  background: linear-gradient(180deg, var(--brand), var(--brand-2));
+  color: #041014;
+  box-shadow: var(--shadow-brand);
+}
+
+.su-bigbtn-name {
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: 0.2px;
+}
+.su-bigbtn-id {
+  font-size: 12px;
+  opacity: 0.85;
+}
+
+/* Wider grid on tablets/desktops */
+@media (min-width: 640px) {
+  .su-switcher-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+@media (min-width: 960px) {
+  .su-switcher-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}

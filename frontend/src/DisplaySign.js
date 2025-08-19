@@ -4,118 +4,85 @@ import io from "socket.io-client";
 
 const socket = io();
 
-function getFontSize(message) {
-  // Optionally, use font-size in rich text; fallback to this if not present.
-  return undefined;
-}
-
 export function DisplaySign() {
-  const { id } = useParams();
-  const [sign, setSign] = useState({
-    message: "",
-    textColor: "#fff",
-    bgColor: "#111",
-    fontFamily: "sans-serif",
-    name: ""
-  });
-  const [isFull, setIsFull] = useState(false);
+  const { id: displayId } = useParams();
+  const [sign, setSign] = useState(null);
   const displayRef = useRef(null);
+  const [isFull, setIsFull] = useState(false);
+
+  const htmlToPlain = (html) => {
+    if (!html) return "";
+    let s = String(html);
+    s = s.replace(/<(br|BR)\s*\/?>/g, "\n");
+    s = s.replace(/<\/(p|div|h[1-6]|li|blockquote|pre)>/gi, "\n");
+    s = s.replace(/<li[^>]*>/gi, "• ");
+    s = s.replace(/<[^>]+>/g, "");
+    const tmp = document.createElement("div"); tmp.innerHTML = s;
+    s = tmp.textContent || tmp.innerText || "";
+    s = s.replace(/\n{3,}/g, "\n\n");
+    return s.trimEnd();
+  };
 
   useEffect(() => {
-    fetch(`/api/sign/${id}`)
-      .then((res) => res.json())
-      .then((data) => setSign(data));
-    const onUpdate = (data) => {
-      if (data.id === id) setSign(data);
+    fetch(`/api/displays/${displayId}/active`)
+      .then((r) => r.json())
+      .then((data) => setSign(data.sign || null));
+
+    const onPlay = (payload) => {
+      if (payload.displayId === displayId) setSign(payload.sign || null);
     };
-    socket.on("sign_update", onUpdate);
-    return () => socket.off("sign_update", onUpdate);
-  }, [id]);
+    socket.on("display_play", onPlay);
+    return () => socket.off("display_play", onPlay);
+  }, [displayId]);
 
-  // Dynamic page title
   useEffect(() => {
-    document.title = sign && sign.name ? `SignUP Viewer - ${sign.name}` : "SignUP Viewer";
-  }, [sign]);
+    document.title = sign?.name ? `SignUP Display - ${sign.name}` : "SignUP Display";
+  }, [sign?.name]);
 
-  // Fullscreen logic using native API
   useEffect(() => {
-    function onFullChange() {
-      const isNowFull =
-        document.fullscreenElement === displayRef.current;
-      setIsFull(isNowFull);
-    }
+    function onFullChange() { setIsFull(document.fullscreenElement === displayRef.current); }
     document.addEventListener("fullscreenchange", onFullChange);
-    return () =>
-      document.removeEventListener("fullscreenchange", onFullChange);
+    return () => document.removeEventListener("fullscreenchange", onFullChange);
   }, []);
 
-  function goFullScreen() {
-    if (displayRef.current && displayRef.current.requestFullscreen) {
-      displayRef.current.requestFullscreen();
-    }
-  }
+  const goFullScreen = () => { if (displayRef.current?.requestFullscreen) displayRef.current.requestFullscreen(); };
 
-  // Only show "Go Fullscreen" button if not already in fullscreen
+  const bg = sign?.bgColor || "rgb(0, 0, 0)";
+  const fg = sign?.textColor || "rgb(255, 255, 255)";
+  const ff = sign?.fontFamily || "sans-serif";
+
+  const outerStyle = {
+    position: "fixed", top: 0, left: 0, width: "100vw", height: "100vh",
+    display: "flex", alignItems: "center", justifyContent: "center",
+    backgroundColor: bg, color: fg, fontFamily: ff, overflow: "hidden",
+  };
+  const buttonStyle = {
+    position: "absolute", top: 16, right: 16,
+    background: "rgba(255,255,255,0.1)", border: "1px solid rgba(255,255,255,0.3)",
+    color: "#fff", padding: "6px 10px", cursor: "pointer", fontSize: 14, borderRadius: 4,
+  };
+  const innerWrapStyle = { width: "80vw", display: "flex", alignItems: "center", justifyContent: "center" };
+  const textStyle = {
+    fontWeight: 700, textAlign: "center", wordBreak: "break-word", width: "100%",
+    whiteSpace: "pre-wrap", lineHeight: 1, letterSpacing: "1px", fontSize: "10vw", margin: 0,
+  };
+
+  const plain = htmlToPlain(sign?.message || "");
+
   return (
-    <div
-      ref={displayRef}
-      style={{
-        minHeight: "100vh",
-        background: sign.bgColor,
-        color: sign.textColor,
-        fontFamily: sign.fontFamily,
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        justifyContent: "center",
-        padding: 0,
-        margin: 0,
-        transition: "background 0.5s",
-      }}
-    >
-      <div
-        style={{
-          width: "96vw",
-          minHeight: "80vh",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-        }}
-      >
-        <span
-          style={{
-            fontWeight: 700,
-            textAlign: "center",
-            wordBreak: "break-word",
-            width: "100%",
-            lineHeight: 1.1,
-            letterSpacing: "1px",
-            fontSize: getFontSize(sign.message) || undefined
-          }}
-          dangerouslySetInnerHTML={{ __html: sign.message || "" }}
-        />
-      </div>
+    <div ref={displayRef} style={outerStyle} onClick={goFullScreen}>
       {!isFull && (
         <button
-          onClick={goFullScreen}
-          style={{
-            position: "fixed",
-            bottom: 36,
-            right: 36,
-            fontSize: 22,
-            padding: "12px 30px",
-            background: "#222",
-            color: "#fff",
-            border: "2px solid #fff",
-            borderRadius: 12,
-            opacity: 0.8,
-            zIndex: 999,
-            cursor: "pointer",
-          }}
+          style={buttonStyle}
+          onClick={(e) => { e.stopPropagation(); goFullScreen(); }}
+          aria-label="Enter fullscreen" title="Enter fullscreen"
         >
-          Go Fullscreen
+          ⛶ Fullscreen
         </button>
       )}
+      <div style={innerWrapStyle}>
+        <span style={textStyle}>{plain || ""}</span>
+      </div>
     </div>
   );
 }

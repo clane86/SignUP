@@ -1,0 +1,21 @@
+services:
+  app:
+    build: .
+    image: signup-app:prod
+    ports:
+      - "5173:3000"   # host:container
+    environment:
+      NODE_ENV: production
+      ADMIN_TOKEN: ${ADMIN_TOKEN}
+
+  dev:
+    image: node:20
+    working_dir: /app/backend
+    command: sh -lc "npm ci || npm install && node server.js"
+    ports:
+      - "5173:3000"   # host:container
+    environment:
+      ADMIN_TOKEN: ${ADMIN_TOKEN}
+    volumes:
+      - ./backend:/app/backend
+      - ./frontend/build:/app/frontend/build:ro

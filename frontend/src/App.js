@@ -1,19 +1,19 @@
 import React from "react";
-import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
-import { DisplaySign } from "./DisplaySign";
-import { EditSign } from "./EditSign";
+import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { Dashboard } from "./Dashboard";
+import { EditSign } from "./EditSign";
+import { DisplaySign } from "./DisplaySign";
+import MobileSwitcher from "./MobileSwitcher";
 
-function App() {
+export default function App() {
   return (
-    <Router>
+    <BrowserRouter>
       <Routes>
         <Route path="/" element={<Dashboard />} />
-        <Route path="/display/:id" element={<DisplaySign />} />
         <Route path="/edit/:id" element={<EditSign />} />
+        <Route path="/display/:id" element={<DisplaySign />} />
+        <Route path="/mobile/:id" element={<MobileSwitcher />} />
       </Routes>
-    </Router>
+    </BrowserRouter>
   );
 }
-
-export default App;
