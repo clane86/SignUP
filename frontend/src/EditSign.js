@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+// frontend/src/EditSign.js
+import React, { useEffect, useRef, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import io from "socket.io-client";
 import ReactQuill from "react-quill";
@@ -8,18 +9,27 @@ import "./ui.css";
 const socket = io();
 const fontFamilies = ["sans-serif","serif","monospace","cursive","fantasy","system-ui"];
 
+// Only allow letters, numbers, underscore, hyphen
+const sanitizeId = (s) => (s || "").replace(/[^A-Za-z0-9_-]/g, "");
+
 export function EditSign() {
   const { id: displayId } = useParams();
 
   const [display, setDisplay] = useState(null);
   const [playlist, setPlaylist] = useState([]);
-  const [activeSign, setActiveSign] = useState(null); // which sign is being edited in the editor
+  const [activeSign, setActiveSign] = useState(null);
+  const [activeId, setActiveId] = useState(null); // highlight currently playing
 
-  // new sign inputs
-  const [newSignId, setNewSignId] = useState("");
+  // New sign controls
   const [newSignName, setNewSignName] = useState("");
+  const [newSignId, setNewSignId] = useState("");
+  const [signIdTouched, setSignIdTouched] = useState(false);
 
-  // editor fields
+  // Inputs refs to preserve focus/caret
+  const nameRef = useRef(null);
+  const idRef = useRef(null);
+
+  // Editor fields
   const [message, setMessage] = useState("");
   const [textColor, setTextColor] = useState("#fff");
   const [bgColor, setBgColor] = useState("#111");
@@ -27,6 +37,9 @@ export function EditSign() {
 
   const [saving, setSaving] = useState(false);
   const [saveMsg, setSaveMsg] = useState("");
+
+  // UX option: when ON, clicking Play also loads that sign into the editor
+  const [followPlay, setFollowPlay] = useState(true);
 
   useEffect(() => {
     // fetch display + playlist
@@ -36,19 +49,30 @@ export function EditSign() {
         setDisplay({ id: data.id, name: data.name, activeSignId: data.activeSignId || null });
         setPlaylist(data.playlist || []);
         if (data.playlist && data.playlist.length) {
-          // load first sign into editor by default
           selectForEdit(data.playlist[0]);
         }
       })
       .catch((e) => console.error(e));
 
+    // fetch currently active sign (for highlight)
+    fetch(`/api/displays/${displayId}/active`)
+      .then((r) => r.json())
+      .then((data) => setActiveId(data.sign ? data.sign.id : null))
+      .catch(() => {});
+
+    // sockets for playlist updates & active highlight
     const onPlaylistUpdate = (payload) => {
       if (payload.displayId === displayId) setPlaylist(payload.playlist || []);
     };
+    const onDisplayPlay = (payload) => {
+      if (payload.displayId === displayId) setActiveId(payload.sign ? payload.sign.id : null);
+    };
     socket.on("playlist_update", onPlaylistUpdate);
+    socket.on("display_play", onDisplayPlay);
 
     return () => {
       socket.off("playlist_update", onPlaylistUpdate);
+      socket.off("display_play", onDisplayPlay);
     };
   }, [displayId]);
 
@@ -56,7 +80,72 @@ export function EditSign() {
     if (display?.name) document.title = `SignUP Editor - ${display.name}`;
   }, [display]);
 
-  /* ---------- Editor helpers ---------- */
+  /* ---------- New Sign helpers ---------- */
+
+  // Auto-derive Sign ID from Name (sanitized), unless the user edited Sign ID manually
+  useEffect(() => {
+    if (!signIdTouched) setNewSignId(sanitizeId(newSignName));
+  }, [newSignName, signIdTouched]);
+
+  // Preserve focus/caret in Name field
+  const onChangeName = (e) => {
+    const raw = e.target.value;
+    const caret = e.target.selectionStart ?? raw.length;
+    setNewSignName(raw);
+    if (!signIdTouched) setNewSignId(sanitizeId(raw));
+    requestAnimationFrame(() => {
+      if (nameRef.current) {
+        nameRef.current.focus();
+        try { nameRef.current.setSelectionRange(caret, caret); } catch {}
+      }
+    });
+  };
+
+  // Sanitize Sign ID and preserve caret
+  const onChangeSignId = (e) => {
+    setSignIdTouched(true);
+    const raw = e.target.value;
+    const caret = e.target.selectionStart ?? raw.length;
+    const before = raw.slice(0, caret);
+    const beforeSan = sanitizeId(before);
+    const fullSan = sanitizeId(raw);
+    setNewSignId(fullSan);
+    const newCaret = beforeSan.length;
+    requestAnimationFrame(() => {
+      if (idRef.current) {
+        idRef.current.focus();
+        try { idRef.current.setSelectionRange(newCaret, newCaret); } catch {}
+      }
+    });
+  };
+
+  const addSign = async () => {
+    const nm = newSignName.trim();
+    const sid = sanitizeId(newSignId).trim();
+    if (!nm) { alert("Please enter a Name for the new sign."); return; }
+    if (!sid) { alert("Sign ID must use only A–Z, a–z, 0–9, _ or -."); return; }
+
+    try {
+      const r = await fetch(`/api/displays/${displayId}/signs`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ signId: sid, name: nm }),
+      });
+      if (!r.ok) {
+        const t = await r.text().catch(() => "");
+        throw new Error(`${r.status} ${t}`);
+      }
+      setNewSignName("");
+      setNewSignId("");
+      setSignIdTouched(false);
+    } catch (e) {
+      alert("Could not add sign (is that Sign ID already used in this display?).");
+      console.error(e);
+    }
+  };
+
+  /* ---------- Inline editor ---------- */
+
   const selectForEdit = (sign) => {
     setActiveSign(sign);
     setMessage(sign.message || "");
@@ -66,8 +155,7 @@ export function EditSign() {
   };
 
   const saveActive = async () => {
-    if (!activeSign) return;
-    if (saving) return;
+    if (!activeSign || saving) return;
     setSaving(true); setSaveMsg("");
     try {
       const r = await fetch(`/api/displays/${displayId}/signs/${activeSign.id}`, {
@@ -85,141 +173,166 @@ export function EditSign() {
     }
   };
 
-  // Cmd/Ctrl + Enter to save
-  const onKeyDownCapture = (e) => {
-    if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
-      e.preventDefault(); saveActive();
-    }
+  /* ---------- Drag & Drop with live preview ---------- */
+  const dragIndex = useRef(null);
+
+  const onDragStart = (idx) => (e) => {
+    dragIndex.current = idx;
+    e.dataTransfer.effectAllowed = "move";
   };
 
-  /* ---------- Playlist CRUD ---------- */
-  const addSign = async () => {
-    const sid = newSignId.trim();
-    const nm = (newSignName.trim() || sid);
-    if (!sid) { alert("Please enter a Sign ID (e.g., Go, Caution, Stop)"); return; }
+  const onDragOver = (idx) => (e) => {
+    e.preventDefault();
+    const from = dragIndex.current;
+    if (from === null || from === idx) return;
+    const arr = [...playlist];
+    const [moved] = arr.splice(from, 1);
+    arr.splice(idx, 0, moved);
+    setPlaylist(arr);
+    dragIndex.current = idx;
+  };
+
+  const onDragEnd = async () => {
+    if (dragIndex.current === null) return;
+    const orderIds = playlist.map((s) => s.id);
+    dragIndex.current = null;
     try {
-      const r = await fetch(`/api/displays/${displayId}/signs`, {
+      await fetch(`/api/displays/${displayId}/reorder`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ signId: sid, name: nm }),
+        body: JSON.stringify({ order: orderIds }),
       });
-      if (!r.ok) {
-        const t = await r.text().catch(() => "");
-        throw new Error(`${r.status} ${t}`);
-      }
-      setNewSignId(""); setNewSignName("");
     } catch (e) {
-      alert("Could not add sign (duplicate Sign ID?)");
-      console.error(e);
+      console.error("Reorder persist failed:", e);
     }
   };
 
+  /* ---------- Playback & delete ---------- */
   const playSign = async (sign) => {
+    setActiveId(sign.id); // optimistic highlight
     await fetch(`/api/displays/${displayId}/play/${sign.id}`, { method: "POST" });
-    // Display windows listening to socket 'display_play' will update live
+    if (followPlay) selectForEdit(sign);
   };
 
   const deleteSign = async (sign) => {
     if (!window.confirm(`Delete sign "${sign.name}"?`)) return;
     await fetch(`/api/displays/${displayId}/signs/${sign.id}`, { method: "DELETE" });
     if (activeSign?.id === sign.id) setActiveSign(null);
+    if (activeId === sign.id) setActiveId(null);
   };
 
-  /* ---------- Drag and Drop reordering ---------- */
-  const dragItem = useRef(null);
-  const dragOverItem = useRef(null);
-
-  const onDragStart = (idx) => () => { dragItem.current = idx; };
-  const onDragEnter = (idx) => () => { dragOverItem.current = idx; };
-  const onDragEnd = async () => {
-    const from = dragItem.current, to = dragOverItem.current;
-    dragItem.current = null; dragOverItem.current = null;
-    if (from == null || to == null || from === to) return;
-    const arr = [...playlist];
-    const [moved] = arr.splice(from, 1);
-    arr.splice(to, 0, moved);
-    setPlaylist(arr); // optimistic
-    // send new order (array of internal IDs)
-    await fetch(`/api/displays/${displayId}/reorder`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ order: arr.map(s => s.id) }),
-    });
-  };
-
-  if (!display) return <div className="su-page"><div className="su-container">Loading…</div></div>;
+  if (!display) {
+    return <div className="su-page"><div className="su-container">Loading…</div></div>;
+  }
 
   return (
-    <div className="su-page" onKeyDownCapture={onKeyDownCapture}>
+    <div className="su-page">
       <div className="su-container">
-        {/* Centered title */}
+        {/* Main centered title */}
         <h2 className="su-title su-center">Edit Display: {display.name}</h2>
 
-        // inside the top controls row near Add to Playlist / Open Display
-        <Link className="su-btn su-btn-blue" to={`/mobile/${display.id}`}>
-        Mobile Switcher
-        </Link>
-
-
-        {/* New sign controls */}
+        {/* Add-to-Playlist row (Name first, sanitized Sign ID) */}
         <div className="su-controls-row">
           <div className="su-group">
-            <span className="su-label">Sign ID:</span>
-            <input className="su-input" placeholder="e.g., Go" value={newSignId}
-                   onChange={(e) => setNewSignId(e.target.value)} />
+            <span className="su-label">Name:</span>
+            <input
+              ref={nameRef}
+              className="su-input"
+              placeholder="e.g., Go"
+              value={newSignName}
+              onChange={onChangeName}
+            />
           </div>
           <div className="su-group">
-            <span className="su-label">Name:</span>
-            <input className="su-input" placeholder="optional (defaults to Sign ID)" value={newSignName}
-                   onChange={(e) => setNewSignName(e.target.value)} />
+            <span className="su-label">Sign ID:</span>
+            <input
+              ref={idRef}
+              className="su-input"
+              placeholder="Auto-fills from Name (A–Z, 0–9, _ or -)"
+              value={newSignId}
+              onChange={onChangeSignId}
+              pattern="^[A-Za-z0-9_-]+$"
+              title="Allowed: letters, numbers, underscore (_), hyphen (-)"
+              inputMode="text"
+            />
           </div>
+
           <button className="su-btn" onClick={addSign}>Add to Playlist</button>
-          <Link className="su-btn su-btn-blue" to={`/display/${displayId}`}>Open Display</Link>
+          <Link className="su-btn su-btn-blue" to={`/mobile/${display.id}`}>Mobile Switcher</Link>
+          <Link className="su-btn su-btn-blue" to={`/display/${display.id}`}>Open Display</Link>
+          {/* NEW: Back to Dashboard */}
+          <Link className="su-btn-ghost" to="/">Back to Dashboard</Link>
         </div>
 
-        {/* Playlist with drag handles */}
-        <div className="su-card" style={{ marginBottom: 16 }}>
+        {/* Playlist with live DnD preview and active highlight */}
+        <div className="su-card" style={{ marginBottom: 10 }}>
           <div className="su-card-name">Playlist</div>
           {playlist.length === 0 && (
             <div className="su-card-meta">No signs yet. Add one above.</div>
           )}
-          {playlist.map((s, idx) => (
-            <div
-              key={s.id}
-              className="su-row"
-              style={{
-                alignItems: "center",
-                justifyContent: "space-between",
-                borderTop: idx === 0 ? "none" : "1px solid var(--panel-border)",
-                padding: "10px 0"
-              }}
-              draggable
-              onDragStart={onDragStart(idx)}
-              onDragEnter={onDragEnter(idx)}
-              onDragEnd={onDragEnd}
-            >
-              <div className="su-row" style={{ alignItems: "center" }}>
-                <span style={{ cursor: "grab", userSelect: "none", marginRight: 10 }}>⋮⋮</span>
-                <div>
-                  <div style={{ fontWeight: 700 }}>{s.name}</div>
-                  <div className="su-card-meta">ID: {s.signId}</div>
+          {playlist.map((s, idx) => {
+            const isActive = s.id === activeId;
+            return (
+              <div
+                key={s.id}
+                className="su-row"
+                style={{
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  borderTop: idx === 0 ? "none" : "1px solid var(--panel-border)",
+                  padding: "10px 10px",
+                  cursor: "grab",
+                  borderRadius: 10,
+                  background: isActive ? "rgba(34,197,94,0.12)" : "transparent",
+                  boxShadow: isActive ? "0 0 0 1px rgba(34,197,94,0.35) inset" : "none",
+                }}
+                draggable
+                onDragStart={onDragStart(idx)}
+                onDragOver={onDragOver(idx)}
+                onDragEnd={onDragEnd}
+              >
+                <div className="su-row" style={{ alignItems: "center" }}>
+                  <span style={{ userSelect: "none", marginRight: 10 }}>⋮⋮</span>
+                  <div>
+                    <div style={{ fontWeight: 700 }}>{s.name}</div>
+                    <div className="su-card-meta">ID: {s.signId}</div>
+                  </div>
+                </div>
+
+                <div className="su-row">
+                  <button className="su-btn su-btn-blue" onClick={() => playSign(s)}>Play</button>
+                  <button className="su-btn-ghost" onClick={() => selectForEdit(s)}>Edit</button>
+                  <button
+                    className="su-btn-ghost"
+                    style={{ borderColor: "#7f1d1d", color: "#fecaca" }}
+                    onClick={() => deleteSign(s)}
+                  >
+                    Delete
+                  </button>
                 </div>
               </div>
-
-              <div className="su-row">
-                <button className="su-btn su-btn-blue" onClick={() => playSign(s)}>Play</button>
-                <button className="su-btn-ghost" onClick={() => selectForEdit(s)}>Edit</button>
-                <button
-                  className="su-btn-ghost"
-                  style={{ borderColor: "#7f1d1d", color: "#fecaca" }}
-                  onClick={() => deleteSign(s)}
-                >
-                  Delete
-                </button>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
+
+        {/* Toggle: Editor follows Play */}
+        <div className="su-section" style={{ marginTop: 4, marginBottom: 10 }}>
+          <label style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer" }}>
+            <input
+              type="checkbox"
+              checked={followPlay}
+              onChange={(e) => setFollowPlay(e.target.checked)}
+            />
+            <span>Editor Follows Play Button</span>
+          </label>
+        </div>
+
+        {/* SUB-HEADER: centered & same size as main title */}
+        {activeSign && (
+          <h2 className="su-title su-center" style={{ marginTop: 6, marginBottom: 8 }}>
+            Edit Sign: {activeSign.name}
+          </h2>
+        )}
 
         {/* Inline editor for the currently selected sign */}
         {activeSign ? (
@@ -257,17 +370,17 @@ export function EditSign() {
               <button className="su-btn" onClick={saveActive} disabled={saving}>
                 {saving ? "Saving…" : "Update"}
               </button>
-              <Link className="su-btn su-btn-blue" to={`/display/${displayId}`}>Open Display</Link>
+              <Link className="su-btn su-btn-blue" to={`/display/${display.id}`}>Open Display</Link>
+              {saveMsg && (
+                <span style={{ color: saveMsg.includes("fail") ? "crimson" : "lightgreen" }}>
+                  {saveMsg}
+                </span>
+              )}
             </div>
 
             <div className="su-card-meta" style={{ marginTop: 6 }}>
               Editing: <strong>{activeSign.name}</strong> (ID: {activeSign.signId})
             </div>
-            {saveMsg && (
-              <div style={{ marginTop: 6, color: saveMsg.includes("fail") ? "crimson" : "lightgreen" }}>
-                {saveMsg}
-              </div>
-            )}
           </>
         ) : (
           <div className="su-card-meta">Select a sign in the playlist to edit.</div>

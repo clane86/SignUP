@@ -13,7 +13,7 @@ services:
     working_dir: /app/backend
     command: sh -lc "npm ci || npm install && node server.js"
     ports:
-      - "5173:3000"   # host:container
+      - "5174:3000"   # host:container
     environment:
       ADMIN_TOKEN: ${ADMIN_TOKEN}
     volumes:

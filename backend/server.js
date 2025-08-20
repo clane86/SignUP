@@ -1,22 +1,30 @@
+// backend/server.js
 const express = require('express');
 const http = require('http');
 const path = require('path');
-const cors = require('cors');
 const fs = require('fs');
+const cors = require('cors');
 const { Server } = require('socket.io');
 const { v4: uuidv4 } = require('uuid');
-const db = require('./db');
+const multer = require('multer');
+const sqlite3 = require('sqlite3').verbose();
+
+const { getDb, reloadFromFile, DB_PATH } = require('./db');
 
 const app = express();
 app.use(cors());
 app.use(express.json());
+
+const uploadDir = path.join(__dirname, 'uploads');
+fs.mkdirSync(uploadDir, { recursive: true });
+const upload = multer({ dest: uploadDir });
 
 const server = http.createServer(app);
 const io = new Server(server, { cors: { origin: '*' } });
 
 /* ----------------- helpers ----------------- */
 function emitDisplaysList() {
-  db.all('SELECT * FROM displays', [], (err, rows) => {
+  getDb().all('SELECT * FROM displays', [], (err, rows) => {
     if (err) return console.error('Error fetching displays:', err);
     const displays = {};
     rows.forEach((row) => {
@@ -32,7 +40,7 @@ function emitDisplaysList() {
 }
 
 function getPlaylist(displayId, cb) {
-  db.all(
+  getDb().all(
     'SELECT * FROM display_signs WHERE displayId = ? ORDER BY orderIndex ASC, updatedAt DESC',
     [displayId],
     (err, rows) => {
@@ -56,9 +64,8 @@ function getPlaylist(displayId, cb) {
 
 /* ----------------- displays CRUD ----------------- */
 
-// list displays
 app.get('/api/displays', (_req, res) => {
-  db.all('SELECT * FROM displays', [], (err, rows) => {
+  getDb().all('SELECT * FROM displays', [], (err, rows) => {
     if (err) return res.status(500).json({ error: 'Database error' });
     const displays = {};
     rows.forEach((row) => {
@@ -70,12 +77,11 @@ app.get('/api/displays', (_req, res) => {
   });
 });
 
-// create display
 app.post('/api/displays', (req, res) => {
   const name = (req.body.name || 'Untitled Display').trim();
   const id = uuidv4();
   const now = Date.now();
-  db.run(
+  getDb().run(
     `INSERT INTO displays (id, name, activeSignId, updatedAt) VALUES (?, ?, NULL, ?)`,
     [id, name, now],
     function (err) {
@@ -86,12 +92,11 @@ app.post('/api/displays', (req, res) => {
   );
 });
 
-// rename display
 app.put('/api/displays/:displayId', (req, res) => {
   const { displayId } = req.params;
   const name = (req.body.name || '').trim();
   if (!name) return res.status(400).json({ error: 'Name required' });
-  db.run(
+  getDb().run(
     'UPDATE displays SET name = ?, updatedAt = ? WHERE id = ?',
     [name, Date.now(), displayId],
     function (err) {
@@ -102,20 +107,18 @@ app.put('/api/displays/:displayId', (req, res) => {
   );
 });
 
-// delete display (and its signs)
 app.delete('/api/displays/:displayId', (req, res) => {
   const { displayId } = req.params;
-  db.run('DELETE FROM displays WHERE id = ?', [displayId], function (err) {
+  getDb().run('DELETE FROM displays WHERE id = ?', [displayId], function (err) {
     if (err) return res.status(500).json({ error: 'Database error' });
     emitDisplaysList();
     res.json({ success: true });
   });
 });
 
-// get a display with playlist
 app.get('/api/displays/:displayId', (req, res) => {
   const { displayId } = req.params;
-  db.get('SELECT * FROM displays WHERE id = ?', [displayId], (err, drow) => {
+  getDb().get('SELECT * FROM displays WHERE id = ?', [displayId], (err, drow) => {
     if (err) return res.status(500).json({ error: 'Database error' });
     if (!drow) return res.status(404).json({ error: 'Display not found' });
     getPlaylist(displayId, (err2, playlist) => {
@@ -133,25 +136,23 @@ app.get('/api/displays/:displayId', (req, res) => {
 
 /* ----------------- signs within a display ----------------- */
 
-// create a sign in a display
 app.post('/api/displays/:displayId/signs', (req, res) => {
   const { displayId } = req.params;
-  const signId = (req.body.signId || '').trim(); // user-facing ID, required
+  const signId = (req.body.signId || '').trim();
   const name = (req.body.name || signId || 'Untitled Sign').trim();
   if (!signId) return res.status(400).json({ error: 'signId required' });
 
-  db.get('SELECT * FROM displays WHERE id = ?', [displayId], (err, drow) => {
+  getDb().get('SELECT * FROM displays WHERE id = ?', [displayId], (err, drow) => {
     if (err) return res.status(500).json({ error: 'Database error' });
     if (!drow) return res.status(404).json({ error: 'Display not found' });
 
     const id = uuidv4();
     const now = Date.now();
 
-    // compute next orderIndex
-    db.get('SELECT MAX(orderIndex) AS maxOrd FROM display_signs WHERE displayId = ?', [displayId], (err2, r2) => {
+    getDb().get('SELECT MAX(orderIndex) AS maxOrd FROM display_signs WHERE displayId = ?', [displayId], (err2, r2) => {
       if (err2) return res.status(500).json({ error: 'Database error' });
       const nextOrd = (r2 && r2.maxOrd != null) ? (r2.maxOrd + 1) : 0;
-      db.run(`
+      getDb().run(`
         INSERT INTO display_signs (id, displayId, signId, name, message, textColor, bgColor, fontFamily, orderIndex, updatedAt)
         VALUES (?, ?, ?, ?, '', '#fff', '#111', 'sans-serif', ?, ?)
       `, [id, displayId, signId, name, nextOrd, now], function (err3) {
@@ -171,21 +172,19 @@ app.post('/api/displays/:displayId/signs', (req, res) => {
   });
 });
 
-// get one sign (by its internal id)
 app.get('/api/displays/:displayId/signs/:id', (req, res) => {
   const { displayId, id } = req.params;
-  db.get('SELECT * FROM display_signs WHERE id = ? AND displayId = ?', [id, displayId], (err, row) => {
+  getDb().get('SELECT * FROM display_signs WHERE id = ? AND displayId = ?', [id, displayId], (err, row) => {
     if (err) return res.status(500).json({ error: 'Database error' });
     if (!row) return res.status(404).json({ error: 'Sign not found' });
     res.json(row);
   });
 });
 
-// update a sign
 app.put('/api/displays/:displayId/signs/:id', (req, res) => {
   const { displayId, id } = req.params;
   const { message, textColor, bgColor, fontFamily, name, signId } = req.body;
-  db.get('SELECT * FROM display_signs WHERE id = ? AND displayId = ?', [id, displayId], (err, row) => {
+  getDb().get('SELECT * FROM display_signs WHERE id = ? AND displayId = ?', [id, displayId], (err, row) => {
     if (err) return res.status(500).json({ error: 'Database error' });
     if (!row) return res.status(404).json({ error: 'Sign not found' });
 
@@ -193,7 +192,7 @@ app.put('/api/displays/:displayId/signs/:id', (req, res) => {
     const newKey = (signId || row.signId).trim();
     const updatedAt = Date.now();
 
-    db.run(`
+    getDb().run(`
       UPDATE display_signs
       SET name = ?, signId = ?, message = ?, textColor = ?, bgColor = ?, fontFamily = ?, updatedAt = ?
       WHERE id = ? AND displayId = ?
@@ -211,12 +210,10 @@ app.put('/api/displays/:displayId/signs/:id', (req, res) => {
         }
         return res.status(500).json({ error: 'Database error' });
       }
-      // notify editor playlists
       getPlaylist(displayId, (err3, playlist) => {
         if (!err3) io.emit('playlist_update', { displayId, playlist });
       });
-      // if this was active, push a live update
-      db.get('SELECT * FROM displays WHERE id = ?', [displayId], (e3, drow) => {
+      getDb().get('SELECT * FROM displays WHERE id = ?', [displayId], (e3, drow) => {
         if (!e3 && drow && drow.activeSignId === id) {
           io.emit('display_play', {
             displayId,
@@ -238,18 +235,16 @@ app.put('/api/displays/:displayId/signs/:id', (req, res) => {
   });
 });
 
-// delete a sign
 app.delete('/api/displays/:displayId/signs/:id', (req, res) => {
   const { displayId, id } = req.params;
-  db.run('DELETE FROM display_signs WHERE id = ? AND displayId = ?', [id, displayId], function (err) {
+  getDb().run('DELETE FROM display_signs WHERE id = ? AND displayId = ?', [id, displayId], function (err) {
     if (err) return res.status(500).json({ error: 'Database error' });
     getPlaylist(displayId, (err2, playlist) => {
       if (!err2) io.emit('playlist_update', { displayId, playlist });
     });
-    // if it was active, clear active
-    db.get('SELECT * FROM displays WHERE id = ?', [displayId], (e2, drow) => {
+    getDb().get('SELECT * FROM displays WHERE id = ?', [displayId], (e2, drow) => {
       if (!e2 && drow && drow.activeSignId === id) {
-        db.run('UPDATE displays SET activeSignId = NULL WHERE id = ?', [displayId]);
+        getDb().run('UPDATE displays SET activeSignId = NULL WHERE id = ?', [displayId]);
         io.emit('display_play', { displayId, sign: null });
       }
     });
@@ -257,14 +252,13 @@ app.delete('/api/displays/:displayId/signs/:id', (req, res) => {
   });
 });
 
-// reorder playlist
 app.post('/api/displays/:displayId/reorder', (req, res) => {
   const { displayId } = req.params;
-  const order = Array.isArray(req.body.order) ? req.body.order : null; // array of internal sign ids
+  const order = Array.isArray(req.body.order) ? req.body.order : null;
   if (!order) return res.status(400).json({ error: 'order array required' });
 
-  db.serialize(() => {
-    const stmt = db.prepare('UPDATE display_signs SET orderIndex = ? WHERE id = ? AND displayId = ?');
+  getDb().serialize(() => {
+    const stmt = getDb().prepare('UPDATE display_signs SET orderIndex = ? WHERE id = ? AND displayId = ?');
     order.forEach((id, idx) => stmt.run([idx, id, displayId]));
     stmt.finalize((err) => {
       if (err) return res.status(500).json({ error: 'Database error' });
@@ -276,14 +270,13 @@ app.post('/api/displays/:displayId/reorder', (req, res) => {
   });
 });
 
-// set active (play a sign)
 app.post('/api/displays/:displayId/play/:id', (req, res) => {
   const { displayId, id } = req.params;
-  db.get('SELECT * FROM display_signs WHERE id = ? AND displayId = ?', [id, displayId], (err, row) => {
+  getDb().get('SELECT * FROM display_signs WHERE id = ? AND displayId = ?', [id, displayId], (err, row) => {
     if (err) return res.status(500).json({ error: 'Database error' });
     if (!row) return res.status(404).json({ error: 'Sign not found' });
 
-    db.run('UPDATE displays SET activeSignId = ?, updatedAt = ? WHERE id = ?', [id, Date.now(), displayId], function (err2) {
+    getDb().run('UPDATE displays SET activeSignId = ?, updatedAt = ? WHERE id = ?', [id, Date.now(), displayId], function (err2) {
       if (err2) return res.status(500).json({ error: 'Database error' });
       const sign = {
         id: row.id,
@@ -301,37 +294,10 @@ app.post('/api/displays/:displayId/play/:id', (req, res) => {
   });
 });
 
-// get active sign for a display
-app.get('/api/displays/:displayId/active', (req, res) => {
-  const { displayId } = req.params;
-  db.get('SELECT activeSignId FROM displays WHERE id = ?', [displayId], (err, drow) => {
-    if (err) return res.status(500).json({ error: 'Database error' });
-    if (!drow) return res.status(404).json({ error: 'Display not found' });
-    if (!drow.activeSignId) return res.json({ sign: null });
-
-    db.get('SELECT * FROM display_signs WHERE id = ?', [drow.activeSignId], (e2, row) => {
-      if (e2) return res.status(500).json({ error: 'Database error' });
-      if (!row) return res.json({ sign: null });
-      res.json({
-        sign: {
-          id: row.id,
-          signId: row.signId,
-          name: row.name,
-          message: row.message,
-          textColor: row.textColor,
-          bgColor: row.bgColor,
-          fontFamily: row.fontFamily,
-          updatedAt: row.updatedAt
-        }
-      });
-    });
-  });
-});
-
 /* ----------------- backup ----------------- */
 app.get('/api/backup', (_req, res) => {
   const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-  const src = path.join(__dirname, 'signup.db');
+  const src = DB_PATH;
   const dest = path.join(__dirname, `signup_backup_${timestamp}.db`);
   fs.copyFile(src, dest, (err) => {
     if (err) return res.status(500).json({ error: 'Backup failed', details: String(err) });
@@ -342,6 +308,168 @@ app.get('/api/backup', (_req, res) => {
   });
 });
 
+/* ----------------- restore (upload & replace DB) ----------------- */
+app.post('/api/restore', upload.single('file'), (req, res) => {
+  if (!req.file) return res.status(400).json({ error: 'No file uploaded' });
+  const tmpPath = req.file.path;
+
+  // Validate it's an openable SQLite database
+  const probe = new sqlite3.Database(tmpPath, sqlite3.OPEN_READONLY, (err) => {
+    if (err) {
+      fs.unlink(tmpPath, () => {});
+      return res.status(400).json({ error: 'Invalid SQLite database file' });
+    }
+    probe.close(() => {
+      // Replace live DB
+      reloadFromFile(tmpPath, (restoreErr) => {
+        fs.unlink(tmpPath, () => {});
+        if (restoreErr) {
+          console.error('Restore failed:', restoreErr);
+          return res.status(500).json({ error: 'Restore failed' });
+        }
+        // Broadcast updated displays list so clients refresh UI
+        emitDisplaysList();
+        return res.json({ success: true });
+      });
+    });
+  });
+});
+
+/* ----------------- remote control (RC) API ----------------- */
+/**
+ * Simple HTTP endpoints designed to work with Bitfocus Companion
+ * (no custom module required). Optional header auth via X-API-Key.
+ *
+ * Endpoints:
+ *   GET  /api/rc/v1/displays
+ *   GET  /api/rc/v1/signs?display=<id|name>
+ *   POST /api/rc/v1/play   { display: "<id|name>", sign: "<signId>" }
+ *   GET  /api/rc/v1/status?display=<id|name>
+ */
+
+const RC_API_KEY = process.env.RC_API_KEY || ""; // set in compose to require a key
+
+function rcAuth(req, res, next) {
+  if (!RC_API_KEY) return next(); // open if no key configured
+  const key = req.get("x-api-key") || req.query.key;
+  if (key && key === RC_API_KEY) return next();
+  return res.status(401).json({ error: "unauthorized" });
+}
+
+// Accept either UUID display id or exact display name
+function findDisplayBySelector(sel, cb) {
+  if (!sel) return cb(null, null);
+  const looksLikeUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(sel);
+  const sql = looksLikeUuid
+    ? "SELECT * FROM displays WHERE id = ?"
+    : "SELECT * FROM displays WHERE name = ?";
+  getDb().get(sql, [sel], (err, row) => cb(err, row || null));
+}
+
+// List displays (id, name, activeSignId)
+app.get("/api/rc/v1/displays", rcAuth, (_req, res) => {
+  getDb().all("SELECT id, name, activeSignId FROM displays", [], (err, rows) => {
+    if (err) return res.status(500).json({ error: "db" });
+    res.json(rows.map(r => ({
+      id: r.id,
+      name: r.name,
+      activeSignId: r.activeSignId || null
+    })));
+  });
+});
+
+// List signs for a display (by display id or name)
+app.get("/api/rc/v1/signs", rcAuth, (req, res) => {
+  const sel = (req.query.display || "").trim();
+  if (!sel) return res.status(400).json({ error: "display required" });
+
+  findDisplayBySelector(sel, (e, d) => {
+    if (e) return res.status(500).json({ error: "db" });
+    if (!d) return res.status(404).json({ error: "display not found" });
+
+    getDb().all(
+      "SELECT id, signId, name, orderIndex FROM display_signs WHERE displayId = ? ORDER BY orderIndex ASC",
+      [d.id],
+      (err, rows) => {
+        if (err) return res.status(500).json({ error: "db" });
+        res.json(rows.map(r => ({ id: r.id, signId: r.signId, name: r.name })));
+      }
+    );
+  });
+});
+
+// Play a sign on a display (select display by id or name; sign by Sign ID)
+app.post("/api/rc/v1/play", rcAuth, (req, res) => {
+  const displaySel = (req.body.display || "").trim();
+  const signKey = (req.body.sign || "").trim();
+  if (!displaySel || !signKey) return res.status(400).json({ error: "display and sign required" });
+
+  findDisplayBySelector(displaySel, (e, d) => {
+    if (e) return res.status(500).json({ error: "db" });
+    if (!d) return res.status(404).json({ error: "display not found" });
+
+    getDb().get(
+      "SELECT * FROM display_signs WHERE displayId = ? AND signId = ?",
+      [d.id, signKey],
+      (err, row) => {
+        if (err) return res.status(500).json({ error: "db" });
+        if (!row) return res.status(404).json({ error: "signId not found for this display" });
+
+        getDb().run(
+          "UPDATE displays SET activeSignId = ?, updatedAt = ? WHERE id = ?",
+          [row.id, Date.now(), d.id],
+          function (e2) {
+            if (e2) return res.status(500).json({ error: "db" });
+
+            // Notify all clients (Display pages, Editor, Switcher)
+            const sign = {
+              id: row.id,
+              signId: row.signId,
+              name: row.name,
+              message: row.message,
+              textColor: row.textColor,
+              bgColor: row.bgColor,
+              fontFamily: row.fontFamily,
+              updatedAt: row.updatedAt
+            };
+            io.emit("display_play", { displayId: d.id, sign });
+
+            res.json({
+              ok: true,
+              display: { id: d.id, name: d.name },
+              active: { signId: row.signId, name: row.name }
+            });
+          }
+        );
+      }
+    );
+  });
+});
+
+// Query current active sign for a display
+app.get("/api/rc/v1/status", rcAuth, (req, res) => {
+  const sel = (req.query.display || "").trim();
+  if (!sel) return res.status(400).json({ error: "display required" });
+
+  findDisplayBySelector(sel, (e, d) => {
+    if (e) return res.status(500).json({ error: "db" });
+    if (!d) return res.status(404).json({ error: "display not found" });
+
+    if (!d.activeSignId) return res.json({ active: null });
+
+    getDb().get(
+      "SELECT signId, name FROM display_signs WHERE id = ?",
+      [d.activeSignId],
+      (err, row) => {
+        if (err) return res.status(500).json({ error: "db" });
+        res.json({ active: row ? { signId: row.signId, name: row.name } : null });
+      }
+    );
+  });
+});
+/* --------------- end RC API --------------- */
+
+
 /* ----------------- static + sockets ----------------- */
 const buildPath = path.join(__dirname, '../frontend/build');
 app.use(express.static(buildPath));
@@ -351,8 +479,7 @@ app.get('*', (req, res, next) => {
 });
 
 io.on('connection', (socket) => {
-  // initial display list
-  db.all('SELECT * FROM displays', [], (err, rows) => {
+  getDb().all('SELECT * FROM displays', [], (err, rows) => {
     if (!err) {
       const displays = {};
       rows.forEach((row) => {
@@ -366,5 +493,6 @@ io.on('connection', (socket) => {
 const PORT = process.env.PORT || 3000;
 server.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
+  console.log('DB path:', DB_PATH);
   console.log('Serving build from:', buildPath);
 });

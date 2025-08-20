@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useState } from "react";
+// frontend/src/Dashboard.js
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import "./ui.css";
 
@@ -6,6 +7,7 @@ export function Dashboard() {
   const [displays, setDisplays] = useState({});
   const [newName, setNewName] = useState("");
   const [query, setQuery] = useState("");
+  const fileRef = useRef(null);
 
   useEffect(() => { document.title = "SignUP Dashboard"; }, []);
 
@@ -78,6 +80,39 @@ export function Dashboard() {
     }
   };
 
+  const triggerRestorePicker = () => {
+    if (fileRef.current) fileRef.current.click();
+  };
+
+  const onRestoreFilePicked = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = ""; // reset picker so selecting same file twice still triggers
+    if (!file) return;
+
+    const ok = window.confirm(
+      "⚠️ Restore will REPLACE the current database (all displays & signs) and cannot be undone.\n\nProceed?"
+    );
+    if (!ok) return;
+
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      const r = await fetch("/api/restore", {
+        method: "POST",
+        body: form,
+      });
+      if (!r.ok) {
+        const t = await r.text().catch(() => "");
+        throw new Error(`${r.status} ${t}`);
+      }
+      alert("Restore complete.");
+      fetchDisplays();
+    } catch (err) {
+      console.error(err);
+      alert("Restore failed. Ensure the file is a valid SignUP SQLite backup (.db).");
+    }
+  };
+
   return (
     <div className="su-page">
       <div className="su-container">
@@ -93,6 +128,21 @@ export function Dashboard() {
             />
             <button className="su-btn su-btn-blue" onClick={fetchDisplays}>Refresh</button>
             <button className="su-btn" onClick={downloadBackup}>Download Backup</button>
+            {/* NEW: Restore Backup */}
+            <button
+              className="su-btn-ghost"
+              onClick={triggerRestorePicker}
+              title="Restore from a .db backup (replaces all current data)"
+            >
+              Restore Backup
+            </button>
+            <input
+              type="file"
+              ref={fileRef}
+              accept=".db,application/octet-stream"
+              style={{ display: "none" }}
+              onChange={onRestoreFilePicked}
+            />
           </div>
         </div>
 
