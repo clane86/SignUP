@@ -2,7 +2,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import io from "socket.io-client";
-import ReactQuill from "react-quill";
+// Quill CSS is still fine to import up front
 import "react-quill/dist/quill.snow.css";
 import "./ui.css";
 
@@ -10,7 +10,7 @@ const socket = io();
 const fontFamilies = ["sans-serif","serif","monospace","cursive","fantasy","system-ui"];
 const sanitizeId = (s) => (s || "").replace(/[^A-Za-z0-9_-]/g, "");
 
-// Simple error boundary so a production-only Quill crash doesn't nuke the editor area
+// Error boundary so a production-only crash doesn't blank the page
 class Boundary extends React.Component {
   constructor(p){ super(p); this.state = { hasError:false, msg:"" }; }
   static getDerivedStateFromError(err){ return { hasError:true, msg:String(err) }; }
@@ -20,17 +20,47 @@ class Boundary extends React.Component {
     : this.props.children; }
 }
 
+// Lazy loader for ReactQuill with a guaranteed fallback <textarea>
+function SafeEditor({ value, onChange }) {
+  const [RQuill, setRQuill] = useState(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    // dynamic import moves ReactQuill into a separate chunk and avoids hard failures at app start
+    import("react-quill")
+      .then((mod) => { if (alive) setRQuill(() => mod.default || mod); })
+      .catch((e) => { console.error("react-quill load failed:", e); if (alive) setFailed(true); });
+    return () => { alive = false; };
+  }, []);
+
+  if (failed) {
+    return (
+      <textarea
+        className="su-input"
+        style={{ width: "100%", minHeight: 220 }}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder="Editor fallback (React-Quill failed to load)."
+      />
+    );
+  }
+  if (!RQuill) {
+    return <div className="su-card-meta">Loading editor…</div>;
+  }
+  // IMPORTANT: no dynamic 'modules' prop — keeps caret stable
+  return <RQuill theme="snow" value={value} onChange={onChange} readOnly={false} />;
+}
+
 export function EditSign() {
   const { id: displayId } = useParams();
 
   const [display, setDisplay] = useState(null);
   const [playlist, setPlaylist] = useState([]);
-  const [activeIdHighlight, setActiveIdHighlight] = useState(null); // currently playing (for row highlight)
+  const [activeIdHighlight, setActiveIdHighlight] = useState(null); // currently playing highlight
 
-  // selection is by ID now (robust across playlist refreshes)
+  // selection is by unique ID (robust across refreshes)
   const [activeSignId, setActiveSignId] = useState(null);
-
-  // derived: the actual sign object from playlist
   const activeSign = playlist.find(s => s.id === activeSignId) || null;
 
   // new-sign controls
@@ -41,7 +71,7 @@ export function EditSign() {
   const nameRef = useRef(null);
   const idRef = useRef(null);
 
-  // editor fields (plain state — not mutating playlist objects)
+  // editor fields
   const [message, setMessage] = useState("");
   const [textColor, setTextColor] = useState("#fff");
   const [bgColor, setBgColor] = useState("#111");
@@ -51,18 +81,18 @@ export function EditSign() {
   const [saveMsg, setSaveMsg] = useState("");
   const [followPlay, setFollowPlay] = useState(true);
 
+  // ----- data load + sockets -----
   useEffect(() => {
     fetch(`/api/displays/${displayId}`)
       .then(r => r.json())
       .then(data => {
         setDisplay({ id:data.id, name:data.name, activeSignId:data.activeSignId || null });
         setPlaylist(data.playlist || []);
-        // pick first sign if nothing selected yet
         if (!activeSignId && data.playlist && data.playlist.length) {
           setActiveSignId(data.playlist[0].id);
         }
       })
-      .catch(console.error);
+      .catch((e) => console.error("load display:", e));
 
     fetch(`/api/displays/${displayId}/active`)
       .then(r => r.json())
@@ -70,14 +100,10 @@ export function EditSign() {
       .catch(() => {});
 
     const onPlaylistUpdate = (payload) => {
-      if (payload.displayId === displayId) {
-        setPlaylist(payload.playlist || []);
-      }
+      if (payload.displayId === displayId) setPlaylist(payload.playlist || []);
     };
     const onDisplayPlay = (payload) => {
-      if (payload.displayId === displayId) {
-        setActiveIdHighlight(payload.sign ? payload.sign.id : null);
-      }
+      if (payload.displayId === displayId) setActiveIdHighlight(payload.sign ? payload.sign.id : null);
     };
     socket.on("playlist_update", onPlaylistUpdate);
     socket.on("display_play", onDisplayPlay);
@@ -91,7 +117,7 @@ export function EditSign() {
     if (display?.name) document.title = `SignUP Editor - ${display.name}`;
   }, [display]);
 
-  // when activeSign changes (e.g., you clicked Edit on a different row), load its fields into the editor
+  // when activeSign changes, populate editor fields
   useEffect(() => {
     if (activeSign) {
       setMessage(activeSign.message || "");
@@ -101,7 +127,7 @@ export function EditSign() {
     }
   }, [activeSignId]); // eslint-disable-line
 
-  // ===== New Sign helpers
+  // ===== new sign helpers
   useEffect(() => {
     if (!signIdTouched) setNewSignId(sanitizeId(newSignName));
   }, [newSignName, signIdTouched]);
@@ -155,12 +181,7 @@ export function EditSign() {
     }
   };
 
-  // pick a sign for editing by ID (stable)
-  const selectForEdit = (sign) => {
-    if (!sign) return;
-    setActiveSignId(sign.id);
-  };
-
+  // ===== save
   const saveActive = async () => {
     if (!activeSign) return;
     if (saving) return;
@@ -182,7 +203,19 @@ export function EditSign() {
     }
   };
 
-  // ===== DnD with live preview
+  // global Cmd/Ctrl+Enter → Save (doesn't touch Quill modules)
+  useEffect(() => {
+    const k = (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+        e.preventDefault();
+        saveActive();
+      }
+    };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [saveActive]);
+
+  // ===== DnD reorder
   const dragIndex = useRef(null);
   const onDragStart = (idx) => (e) => { dragIndex.current = idx; e.dataTransfer.effectAllowed = "move"; };
   const onDragOver = (idx) => (e) => {
@@ -210,18 +243,17 @@ export function EditSign() {
     }
   };
 
-  // ===== Play / delete
+  // ===== Play / Delete
+  const selectForEdit = (sign) => { if (sign) setActiveSignId(sign.id); };
   const playSign = async (sign) => {
-    setActiveIdHighlight(sign.id); // optimistic highlight
+    setActiveIdHighlight(sign.id); // optimistic
     await fetch(`/api/displays/${displayId}/play/${sign.id}`, { method: "POST" });
     if (followPlay) selectForEdit(sign);
   };
-
   const deleteSign = async (sign) => {
     if (!window.confirm(`Delete sign "${sign.name}"?`)) return;
     await fetch(`/api/displays/${displayId}/signs/${sign.id}`, { method: "DELETE" });
     if (activeSignId === sign.id) {
-      // pick next available sign
       const next = playlist.find(s => s.id !== sign.id);
       setActiveSignId(next ? next.id : null);
     }
@@ -339,18 +371,7 @@ export function EditSign() {
             </div>
 
             <Boundary>
-              <ReactQuill
-                key={`${displayId}:${activeSignId}`}   // only remount when switching signs
-                theme="snow"
-                value={message}
-                onChange={setMessage}
-                preserveWhitespace={true}
-                modules={{
-                  keyboard: { bindings: {
-                    submit: { key: 13, shortKey: true, handler: () => { saveActive(); return false; } }
-                  }}
-                }}
-              />
+              <SafeEditor value={message} onChange={setMessage} />
             </Boundary>
 
             <div className="su-actions">

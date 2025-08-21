@@ -1,28 +1,27 @@
-# ---------- Stage 1: build React frontend ----------
-FROM node:20 AS builder
+# ---- build stage ----
+FROM node:16-bullseye AS builder
 WORKDIR /app
 
-# Install deps (tolerate peer issues while we migrate)
-COPY frontend/package*.json ./frontend/
-RUN cd frontend && (npm ci --legacy-peer-deps || npm install --legacy-peer-deps)
-
-# Build
+# copy source
+COPY backend ./backend
 COPY frontend ./frontend
-RUN cd frontend && npm run build
 
-# ---------- Stage 2: backend runtime with built frontend ----------
-FROM node:20
+# install & build backend deps
+RUN cd backend && npm ci
+
+# install & build frontend
+# .npmrc makes npm tolerate react-quill peer range
+RUN cd frontend && npm ci && npm run build
+
+# ---- runtime stage ----
+FROM node:16-bullseye-slim
+ENV NODE_ENV=production
+WORKDIR /app
+
+# copy backend and the built frontend
+COPY --from=builder /app/backend ./backend
+COPY --from=builder /app/frontend/build ./frontend/build
+
 WORKDIR /app/backend
-
-# Backend deps
-COPY backend/package*.json ./
-RUN (npm ci || npm install)
-
-# Backend source
-COPY backend ./
-
-# Bring in the built frontend at /app/frontend/build
-COPY --from=builder /app/frontend/build /app/frontend/build
-
 EXPOSE 3000
 CMD ["node", "server.js"]
