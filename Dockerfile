@@ -7,11 +7,11 @@ COPY backend ./backend
 COPY frontend ./frontend
 
 # install & build backend deps
-RUN cd backend && npm ci
+RUN cd backend && npm install --production
 
 # install & build frontend
 # .npmrc makes npm tolerate react-quill peer range
-RUN cd frontend && npm ci && npm run build
+RUN cd frontend && npm install --legacy-peer-deps && npm run build
 
 # ---- runtime stage ----
 FROM node:16-bullseye-slim
