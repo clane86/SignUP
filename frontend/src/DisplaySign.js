@@ -2,7 +2,13 @@ import React, { useEffect, useState, useRef } from "react";
 import { useParams } from "react-router-dom";
 import io from "socket.io-client";
 
-const socket = io();
+const socket = io({
+  path: "/socket.io",
+  transports: ["websocket", "polling"],
+  reconnection: true,
+  reconnectionAttempts: 10,
+  reconnectionDelay: 500,
+});
 
 export function DisplaySign() {
   const { id: displayId } = useParams();

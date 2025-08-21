@@ -3,7 +3,13 @@ import { Link, useParams } from "react-router-dom";
 import io from "socket.io-client";
 import "./ui.css";
 
-const socket = io();
+const socket = io({
+  path: "/socket.io",
+  transports: ["websocket", "polling"],
+  reconnection: true,
+  reconnectionAttempts: 10,
+  reconnectionDelay: 500,
+});
 
 export default function MobileSwitcher() {
   const { id: displayId } = useParams();
