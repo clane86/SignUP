@@ -2,7 +2,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import io from "socket.io-client";
-// Quill CSS is still fine to import up front
+import SettingsDialog from "./components/SettingsDialog";
 import "react-quill/dist/quill.snow.css";
 import "./ui.css";
 
@@ -10,7 +10,17 @@ const socket = io();
 const fontFamilies = ["sans-serif","serif","monospace","cursive","fantasy","system-ui"];
 const sanitizeId = (s) => (s || "").replace(/[^A-Za-z0-9_-]/g, "");
 
-// Error boundary so a production-only crash doesn't blank the page
+function lsBool(key, defTrue) {
+  const v = localStorage.getItem(key);
+  if (v === null) return !!defTrue;
+  return v === "1";
+}
+function setLsBool(key, val) {
+  localStorage.setItem(key, val ? "1" : "0");
+  window.dispatchEvent(new CustomEvent("su:settings_updated", { detail: { [key]: val } }));
+}
+
+// Error boundary to avoid blank page on editor crash
 class Boundary extends React.Component {
   constructor(p){ super(p); this.state = { hasError:false, msg:"" }; }
   static getDerivedStateFromError(err){ return { hasError:true, msg:String(err) }; }
@@ -20,14 +30,13 @@ class Boundary extends React.Component {
     : this.props.children; }
 }
 
-// Lazy loader for ReactQuill with a guaranteed fallback <textarea>
+// Lazy loader for ReactQuill with fallback <textarea>
 function SafeEditor({ value, onChange }) {
   const [RQuill, setRQuill] = useState(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let alive = true;
-    // dynamic import moves ReactQuill into a separate chunk and avoids hard failures at app start
     import("react-quill")
       .then((mod) => { if (alive) setRQuill(() => mod.default || mod); })
       .catch((e) => { console.error("react-quill load failed:", e); if (alive) setFailed(true); });
@@ -45,10 +54,7 @@ function SafeEditor({ value, onChange }) {
       />
     );
   }
-  if (!RQuill) {
-    return <div className="su-card-meta">Loading editor…</div>;
-  }
-  // IMPORTANT: no dynamic 'modules' prop — keeps caret stable
+  if (!RQuill) return <div className="su-card-meta">Loading editor…</div>;
   return <RQuill theme="snow" value={value} onChange={onChange} readOnly={false} />;
 }
 
@@ -57,11 +63,14 @@ export function EditSign() {
 
   const [display, setDisplay] = useState(null);
   const [playlist, setPlaylist] = useState([]);
-  const [activeIdHighlight, setActiveIdHighlight] = useState(null); // currently playing highlight
+  const [activeIdHighlight, setActiveIdHighlight] = useState(null);
+  const [openSettings, setOpenSettings] = useState(false);
 
-  // selection is by unique ID (robust across refreshes)
   const [activeSignId, setActiveSignId] = useState(null);
-  const activeSign = playlist.find(s => s.id === activeSignId) || null;
+
+  // Shared settings local mirrors (persisted in localStorage)
+  const [hideSearch, setHideSearch] = useState(() => lsBool("su_hide_search", true));
+  const [followPlay, setFollowPlay] = useState(() => lsBool("su_follow_play", true));
 
   // new-sign controls
   const [newSignName, setNewSignName] = useState("");
@@ -79,55 +88,85 @@ export function EditSign() {
 
   const [saving, setSaving] = useState(false);
   const [saveMsg, setSaveMsg] = useState("");
-  const [followPlay, setFollowPlay] = useState(true);
 
-  // ----- data load + sockets -----
+  // Sync settings if changed elsewhere
   useEffect(() => {
-    fetch(`/api/displays/${displayId}`)
-      .then(r => r.json())
-      .then(data => {
+    const onStorage = (e) => {
+      if (e.key === "su_hide_search") setHideSearch(e.newValue === null ? true : e.newValue === "1");
+      if (e.key === "su_follow_play") setFollowPlay(e.newValue === null ? true : e.newValue === "1");
+    };
+    const onCustom = (e) => {
+      const d = e.detail || {};
+      if ("su_hide_search" in d) setHideSearch(!!d.su_hide_search);
+      if ("su_follow_play" in d) setFollowPlay(!!d.su_follow_play);
+    };
+    window.addEventListener("storage", onStorage);
+    window.addEventListener("su:settings_updated", onCustom);
+    return () => {
+      window.removeEventListener("storage", onStorage);
+      window.removeEventListener("su:settings_updated", onCustom);
+    };
+  }, []);
+
+  // Initial load + active sign + sockets
+  useEffect(() => {
+    let alive = true;
+
+    (async () => {
+      try {
+        const r = await fetch(`/api/displays/${displayId}`);
+        if (!r.ok) throw new Error(r.status);
+        const data = await r.json();
+        if (!alive) return;
         setDisplay({ id:data.id, name:data.name, activeSignId:data.activeSignId || null });
         setPlaylist(data.playlist || []);
-        if (!activeSignId && data.playlist && data.playlist.length) {
-          setActiveSignId(data.playlist[0].id);
-        }
-      })
-      .catch((e) => console.error("load display:", e));
+      } catch (e) { console.error("load display:", e); }
 
-    fetch(`/api/displays/${displayId}/active`)
-      .then(r => r.json())
-      .then(d => setActiveIdHighlight(d.sign ? d.sign.id : null))
-      .catch(() => {});
+      try {
+        const r2 = await fetch(`/api/displays/${displayId}/active`);
+        if (r2.ok) {
+          const d = await r2.json();
+          if (!alive) return;
+          const active = d.sign || null;
+          setActiveIdHighlight(active ? active.id : null);
+          if (active) setActiveSignId(active.id);
+        }
+      } catch {}
+    })();
 
     const onPlaylistUpdate = (payload) => {
       if (payload.displayId === displayId) setPlaylist(payload.playlist || []);
     };
     const onDisplayPlay = (payload) => {
-      if (payload.displayId === displayId) setActiveIdHighlight(payload.sign ? payload.sign.id : null);
+      if (payload.displayId === displayId) {
+        setActiveIdHighlight(payload.sign ? payload.sign.id : null);
+        if (followPlay && payload.sign) setActiveSignId(payload.sign.id);
+      }
     };
     socket.on("playlist_update", onPlaylistUpdate);
     socket.on("display_play", onDisplayPlay);
+
     return () => {
+      alive = false;
       socket.off("playlist_update", onPlaylistUpdate);
       socket.off("display_play", onDisplayPlay);
     };
-  }, [displayId]); // eslint-disable-line
+  }, [displayId, followPlay]);
 
   useEffect(() => {
     if (display?.name) document.title = `SignUP Editor - ${display.name}`;
-  }, [display]);
+  }, [display?.name]);
 
-  // when activeSign changes, populate editor fields
   useEffect(() => {
-    if (activeSign) {
-      setMessage(activeSign.message || "");
-      setTextColor(activeSign.textColor || "#fff");
-      setBgColor(activeSign.bgColor || "#111");
-      setFontFamily(activeSign.fontFamily || "sans-serif");
+    const s = playlist.find((p) => p.id === activeSignId) || null;
+    if (s) {
+      setMessage(s.message || "");
+      setTextColor(s.textColor || "#fff");
+      setBgColor(s.bgColor || "#111");
+      setFontFamily(s.fontFamily || "sans-serif");
     }
-  }, [activeSignId]); // eslint-disable-line
+  }, [activeSignId, playlist]);
 
-  // ===== new sign helpers
   useEffect(() => {
     if (!signIdTouched) setNewSignId(sanitizeId(newSignName));
   }, [newSignName, signIdTouched]);
@@ -175,19 +214,27 @@ export function EditSign() {
       setNewSignName("");
       setNewSignId("");
       setSignIdTouched(false);
+
+      const r2 = await fetch(`/api/displays/${displayId}`);
+      if (r2.ok) {
+        const data = await r2.json();
+        setDisplay({ id:data.id, name:data.name, activeSignId:data.activeSignId || null });
+        setPlaylist(data.playlist || []);
+        const created = (data.playlist || []).find(s => s.signId === sid);
+        if (created) setActiveSignId(created.id);
+      }
     } catch (e) {
       console.error(e);
-      alert("Could not add sign (Sign ID unique per display).");
+      alert("Could not add sign (Sign ID must be unique per display).");
     }
   };
 
-  // ===== save
   const saveActive = async () => {
-    if (!activeSign) return;
+    if (!activeSignId) return;
     if (saving) return;
     setSaving(true); setSaveMsg("");
     try {
-      const r = await fetch(`/api/displays/${displayId}/signs/${activeSign.id}`, {
+      const r = await fetch(`/api/displays/${displayId}/signs/${activeSignId}`, {
         method: "PUT",
         headers: { "Content-Type":"application/json" },
         body: JSON.stringify({ message, textColor, bgColor, fontFamily }),
@@ -203,7 +250,6 @@ export function EditSign() {
     }
   };
 
-  // global Cmd/Ctrl+Enter → Save (doesn't touch Quill modules)
   useEffect(() => {
     const k = (e) => {
       if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
@@ -215,7 +261,7 @@ export function EditSign() {
     return () => window.removeEventListener("keydown", k);
   }, [saveActive]);
 
-  // ===== DnD reorder
+  // DnD reorder
   const dragIndex = useRef(null);
   const onDragStart = (idx) => (e) => { dragIndex.current = idx; e.dataTransfer.effectAllowed = "move"; };
   const onDragOver = (idx) => (e) => {
@@ -243,10 +289,9 @@ export function EditSign() {
     }
   };
 
-  // ===== Play / Delete
   const selectForEdit = (sign) => { if (sign) setActiveSignId(sign.id); };
   const playSign = async (sign) => {
-    setActiveIdHighlight(sign.id); // optimistic
+    setActiveIdHighlight(sign.id);
     await fetch(`/api/displays/${displayId}/play/${sign.id}`, { method: "POST" });
     if (followPlay) selectForEdit(sign);
   };
@@ -264,16 +309,62 @@ export function EditSign() {
     return <div className="su-page"><div className="su-container">Loading…</div></div>;
   }
 
+  const handleAddEnter = (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      addSign();
+    }
+  };
+
+  const activeSign = playlist.find(s => s.id === activeSignId) || null;
+
+  // Settings handlers (persist + notify)
+  const toggleHideSearch = (nextHidden) => {
+    setHideSearch(nextHidden);
+    setLsBool("su_hide_search", nextHidden);
+  };
+  const toggleFollowPlay = (val) => {
+    setFollowPlay(val);
+    setLsBool("su_follow_play", val);
+  };
+  const afterRestore = () => window.location.reload();
+  const resetSplash = () => {
+    sessionStorage.removeItem("su_splash_shown");
+    alert("Splash will show next time you visit the Dashboard.");
+  };
+
   return (
     <div className="su-page">
       <div className="su-container">
-        <h2 className="su-title su-center">Edit Display: {display.name}</h2>
+
+        <div className="su-header" style={{ marginBottom: 8 }}>
+          <div className="su-brandline">
+            <img src="/logo.png" alt="SignUP logo" className="su-logo" />
+            <div className="su-title">Edit Display: {display.name}</div>
+          </div>
+          <div className="su-toolbar">
+            <button className="su-iconbtn" aria-label="Open settings" onClick={()=>setOpenSettings(true)} title="Settings">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                   strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z"/>
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06A2 2 0 1 1 7.04 3.3l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c0 .66.39 1.26 1 1.51.2.09.42.13.64.13H21a 2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+              </svg>
+            </button>
+          </div>
+        </div>
 
         {/* Add-to-Playlist row */}
         <div className="su-controls-row">
           <div className="su-group">
             <span className="su-label">Name:</span>
-            <input ref={nameRef} className="su-input" placeholder="e.g., Go" value={newSignName} onChange={onChangeName}/>
+            <input
+              ref={nameRef}
+              className="su-input"
+              placeholder="e.g., Go"
+              value={newSignName}
+              onChange={onChangeName}
+              onKeyDown={handleAddEnter}
+            />
           </div>
           <div className="su-group">
             <span className="su-label">Sign ID:</span>
@@ -283,6 +374,7 @@ export function EditSign() {
               placeholder="Auto-fills from Name (A–Z, 0–9, _ or -)"
               value={newSignId}
               onChange={onChangeSignId}
+              onKeyDown={handleAddEnter}
               pattern="^[A-Za-z0-9_-]+$"
               title="Allowed: letters, numbers, underscore (_), hyphen (-)"
               inputMode="text"
@@ -336,14 +428,6 @@ export function EditSign() {
           })}
         </div>
 
-        {/* Toggle */}
-        <div className="su-section" style={{ marginTop: 4, marginBottom: 10 }}>
-          <label style={{ display:"flex", alignItems:"center", gap:8, cursor:"pointer" }}>
-            <input type="checkbox" checked={followPlay} onChange={(e)=>setFollowPlay(e.target.checked)} />
-            <span>Editor Follows Play Button</span>
-          </label>
-        </div>
-
         {activeSign && (
           <h2 className="su-title su-center" style={{ marginTop: 6, marginBottom: 8 }}>
             Edit Sign: {activeSign.name}
@@ -391,6 +475,20 @@ export function EditSign() {
         ) : (
           <div className="su-card-meta">Select a sign in the playlist to edit.</div>
         )}
+
+        {/* Shared Settings visible here too */}
+        <SettingsDialog
+          open={openSettings}
+          onClose={()=>setOpenSettings(false)}
+          // Dashboard prefs (exposed here too)
+          hideSearch={hideSearch}
+          onToggleHideSearch={toggleHideSearch}
+          onResetSplash={resetSplash}
+          // Editor pref
+          followPlay={followPlay}
+          onToggleFollowPlay={toggleFollowPlay}
+          onAfterRestore={afterRestore}
+        />
       </div>
     </div>
   );

@@ -23,6 +23,9 @@
   --shadow-blue: 0 6px 18px rgba(59,130,246,0.28);
 }
 
+/* Remove default page margin that caused a white border */
+html, body { margin: 0; padding: 0; }
+
 /* Page wrapper */
 .su-page {
   min-height: 100vh;
@@ -94,7 +97,6 @@
 .su-label { margin-right: 8px; color: var(--ink-dim); font-size: 14px; }
 
 .su-color { height: 36px; width: 56px; padding: 0; border: none; border-radius: 6px; background: transparent; }
-/* If your bundler doesn't support composes, keep this block instead of 'composes:' */
 .su-select {
   background: var(--input-bg);
   border: 1px solid var(--input-border);
@@ -106,7 +108,7 @@
 }
 .su-actions { display: flex; gap: 10px; align-items: center; margin-top: 10px; }
 
-/* NEW: single-row controls for Edit page (left-aligned) */
+/* single-row controls for Edit page (left-aligned) */
 .su-controls-row {
   display: flex;
   align-items: center;
@@ -170,8 +172,8 @@
 .ql-toolbar .ql-formats button.ql-active {
   background: rgba(255,255,255,0.1);
 }
-/* ----- Mobile Switcher styles ----- */
 
+/* ----- Mobile Switcher styles ----- */
 .su-mobile-header { margin-bottom: 14px; }
 
 .su-switcher-grid {
@@ -201,24 +203,324 @@
   box-shadow: var(--shadow-brand);
 }
 
-.su-bigbtn-name {
-  font-size: 22px;
-  font-weight: 800;
-  letter-spacing: 0.2px;
-}
-.su-bigbtn-id {
-  font-size: 12px;
-  opacity: 0.85;
-}
+.su-bigbtn-name { font-size: 22px; font-weight: 800; letter-spacing: 0.2px; }
+.su-bigbtn-id { font-size: 12px; opacity: 0.85; }
 
 /* Wider grid on tablets/desktops */
-@media (min-width: 640px) {
-  .su-switcher-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
+@media (max-width: 640px) {
+  .su-brandline { gap: 12px; }
+  .su-logo { height: 44px; }  /* slightly smaller on very small screens */
 }
-@media (min-width: 960px) {
-  .su-switcher-grid {
-    grid-template-columns: repeat(3, 1fr);
-  }
+@media (min-width: 960px) { .su-switcher-grid { grid-template-columns: repeat(3, 1fr); } }
+
+/* Brand line (logo + title) */
+.su-brandline {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 8px;
 }
+
+/* Header logo — larger & crisp */
+.su-logo {
+  height: 56px; /* bump this up if you want it even bigger */
+  width: auto;
+  display: block;
+}
+/* ---------- Brand line (logo + title) ---------- */
+.su-brandline {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 8px;
+}
+
+/* Make the logo clearly larger */
+.su-logo {
+  height: 72px;  /* bump as needed: try 72–80 for desktop presence */
+  width: auto;
+  display: block;
+}
+
+@media (max-width: 640px) {
+  .su-brandline { gap: 12px; }
+  .su-logo { height: 56px; }
+}
+
+/* ---------- Mobile Switcher: big, touch-friendly buttons ---------- */
+.su-switcher-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+  padding: 4px 0;
+}
+
+@media (min-width: 540px) {
+  .su-switcher-grid { grid-template-columns: repeat(2, 1fr); }
+}
+@media (min-width: 900px) {
+  .su-switcher-grid { grid-template-columns: repeat(3, 1fr); }
+}
+
+.su-bigbtn {
+  background: var(--panel-bg);
+  border: 2px solid var(--panel-border);
+  color: var(--ink);
+  border-radius: 16px;
+  padding: 18px 18px;
+  min-height: 88px;                 /* big tap target */
+  text-align: left;
+  display: grid;
+  grid-template-columns: 1fr auto;  /* text + arrow */
+  grid-template-rows: auto auto;
+  align-items: center;
+  gap: 6px 12px;
+  font-size: 18px;
+  font-weight: 600;
+  transition: transform 80ms ease, box-shadow 120ms ease, border-color 120ms ease, background 120ms ease;
+}
+
+.su-bigbtn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px rgba(0,0,0,0.16);
+}
+
+.su-bigbtn:active {
+  transform: translateY(0);
+}
+
+.su-bigbtn:focus {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(59,130,246,0.35);
+}
+
+.su-bigbtn-name {
+  grid-column: 1 / 2;
+  grid-row: 1 / 2;
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.su-bigbtn-id {
+  grid-column: 1 / 2;
+  grid-row: 2 / 3;
+  font-size: 12px;
+  color: var(--ink-dim);
+}
+
+.su-bigbtn-icon {
+  grid-column: 2 / 3;
+  grid-row: 1 / 3;
+  font-size: 22px;
+  opacity: 0.45;
+}
+
+.su-bigbtn-active {
+  background: rgba(34,197,94,0.14);
+  border-color: rgba(34,197,94,0.55);
+  box-shadow: 0 0 0 1px rgba(34,197,94,0.35) inset;
+}
+/* === Logo subtle glow === */
+img.su-logo {
+  filter:
+    drop-shadow(0 0 2px rgba(255, 255, 255, .5))
+    drop-shadow(0 0 10px rgba(255, 255, 255, .10))
+    drop-shadow(0 1px 0 rgba(0, 0, 0, .25));
+}
+
+/* === Settings: cog button === */
+.su-iconbtn {
+  appearance: none;
+  border: 1px solid var(--panel-border);
+  background: var(--panel-bg);
+  color: var(--ink);
+  border-radius: 10px;
+  padding: 8px 10px;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+.su-iconbtn:hover { box-shadow: 0 4px 14px rgba(0,0,0,.15); }
+.su-iconbtn:focus { outline: none; box-shadow: 0 0 0 3px rgba(59,130,246,.35); }
+
+/* === Settings modal === */
+.su-modal-backdrop {
+  position: fixed; inset: 0; z-index: 9000;
+  background: rgba(0,0,0,.45);
+  display: flex; align-items: center; justify-content: center;
+  padding: 16px;
+}
+.su-modal {
+  background: var(--panel-bg);
+  border: 1px solid var(--panel-border);
+  color: var(--ink);
+  border-radius: 16px;
+  width: min(680px, 96vw);
+  box-shadow: 0 18px 60px rgba(0,0,0,.35);
+}
+.su-modal-header {
+  display: flex; align-items: center; gap: 12px;
+  padding: 14px 16px; border-bottom: 1px solid var(--panel-border);
+}
+.su-modal-body { padding: 14px 16px; display: grid; gap: 14px; }
+.su-modal-section { padding: 8px 0; display: grid; gap: 10px; }
+.su-modal-actions {
+  padding: 12px 16px; border-top: 1px solid var(--panel-border);
+  display: flex; justify-content: flex-end; gap: 10px;
+}
+.su-divider { height: 1px; background: var(--panel-border); border: 0; }
+
+/* Little toggle row */
+.su-toggle {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; padding: 10px 12px; border: 1px solid var(--panel-border);
+  border-radius: 10px; background: var(--panel-bg);
+}
+.su-toggle label { font-weight: 600; }
+
+/* ==== Settings dialog opacity fix (append at end) ==== */
+
+/* Near-opaque panel colors for overlays */
+:root {
+  /* If already defined above, this will override */
+  --panel-bg: rgba(2, 6, 23, 0.92);   /* used by buttons/tiles that referenced panel-bg */
+  --panel-solid: rgba(2, 6, 23, 0.98);/* extra-solid for the modal surface */
+  --backdrop-dim: rgba(0, 0, 0, 0.72);/* darker backdrop for better contrast */
+}
+
+/* Darker, slightly blurred backdrop behind modal */
+.su-modal-backdrop {
+  background: var(--backdrop-dim);
+  backdrop-filter: blur(3px);
+}
+
+/* Make the modal itself almost opaque */
+.su-modal {
+  background: var(--panel-solid);
+}
+
+/* Keep the inner sections crisp; they inherit the modal bg */
+.su-modal-header,
+.su-modal-body,
+.su-modal-actions {
+  background: transparent;
+}
+/* === Icon-only button (Settings cog) === */
+.su-iconbtn{
+  width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;
+  background:transparent;border:none;border-radius:12px;color:var(--ink);cursor:pointer;
+}
+.su-iconbtn:hover{ background: rgba(255,255,255,0.08); }
+.su-iconbtn:active{ transform: translateY(0.5px); }
+
+/* === Modal layout (Settings) === */
+.su-modal-wrapper{
+  position:fixed; inset:0; z-index:1000; display:flex; align-items:center; justify-content:center;
+}
+.su-modal-backdrop{ position:absolute; inset:0; background: var(--backdrop-dim, rgba(0,0,0,0.72)); backdrop-filter: blur(3px); }
+.su-modal{
+  position:relative; width:min(720px, 92vw); max-height: 88vh; overflow:auto;
+  background: var(--panel-solid, rgba(2,6,23,0.98)); border:1px solid var(--panel-border);
+  border-radius: var(--radius-lg); box-shadow: var(--shadow-strong); color: var(--ink);
+}
+.su-modal-header{
+  display:flex; align-items:center; justify-content:space-between; padding:14px 16px; border-bottom:1px solid var(--panel-border);
+}
+.su-modal-title{ font-weight:800; font-size:18px; letter-spacing:0.3px; }
+.su-modal-body{ padding:16px; display:flex; flex-direction:column; gap:18px; }
+.su-modal-actions{ display:flex; justify-content:flex-end; gap:8px; padding:12px 16px; border-top:1px solid var(--panel-border); }
+.su-modal-section{ display:flex; flex-direction:column; gap:10px; }
+.su-modal-section-title{ font-weight:700; color: var(--ink-dim); font-size:13px; text-transform:uppercase; letter-spacing:.4px; }
+
+/* Simple checkbox row */
+.su-toggle{ display:flex; align-items:center; gap:10px; font-size:14px; }
+
+/* ==== Settings modal & icon button ==== */
+.su-iconbtn{
+  width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;
+  background:transparent;border:none;border-radius:12px;color:var(--ink);cursor:pointer;
+}
+.su-iconbtn:hover{ background: rgba(255,255,255,0.08); }
+.su-iconbtn:active{ transform: translateY(0.5px); }
+
+/* Stacking: ensure modal sits above dark backdrop */
+.su-modal-wrapper{
+  position:fixed; inset:0; z-index: 1000; display:flex; align-items:center; justify-content:center;
+}
+.su-modal-backdrop{
+  position:absolute; inset:0;
+  background: var(--backdrop-dim, rgba(0,0,0,0.72));
+  backdrop-filter: blur(3px);
+  z-index: 0;
+}
+.su-modal{
+  position:relative; width:min(720px, 92vw); max-height: 88vh; overflow:auto;
+  background: var(--panel-solid, rgba(2,6,23,0.98));
+  border:1px solid var(--panel-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-strong, 0 10px 30px rgba(0,0,0,.5));
+  color: var(--ink);
+  z-index: 1; /* <- make sure it's above the backdrop */
+}
+.su-modal-header{
+  display:flex; align-items:center; justify-content:space-between; padding:14px 16px; border-bottom:1px solid var(--panel-border);
+}
+.su-modal-title{ font-weight:800; font-size:18px; letter-spacing:0.3px; }
+.su-modal-body{ padding:16px; display:flex; flex-direction:column; gap:18px; }
+.su-modal-actions{ display:flex; justify-content:flex-end; gap:8px; padding:12px 16px; border-top:1px solid var(--panel-border); }
+.su-modal-section{ display:flex; flex-direction:column; gap:10px; }
+.su-modal-section-title{ font-weight:700; color: var(--ink-dim); font-size:13px; text-transform:uppercase; letter-spacing:.4px; }
+.su-toggle{ display:flex; align-items:center; gap:10px; font-size:14px; }
+
+/* Variables for solid panels/backdrop (in case not defined above) */
+:root{
+  --panel-solid: rgba(2, 6, 23, 0.98);
+  --backdrop-dim: rgba(0, 0, 0, 0.72);
+}
+
+/* ==== Splash overlay (image-only, fade in + out) ==== */
+.su-splashWrap{
+  position: fixed; inset: 0; z-index: 900;
+  display: flex; align-items: center; justify-content: center;
+  background: transparent;
+  opacity: 0;
+  transition: opacity .65s ease;
+  pointer-events: none; /* not clickable */
+}
+.su-splashWrap.is-visible{ opacity: 1; }    /* fade in */
+.su-splashWrap.is-hiding{ opacity: 0; }     /* fade out */
+.su-splashImg{
+  width: min(70vw, 420px);
+  height: auto;
+  display: block;
+  image-rendering: auto;
+}
+
+/* Ensure modal stacks and looks solid; clicking outside closes via backdrop */
+.su-modal-wrapper{ position:fixed; inset:0; z-index:1000; display:flex; align-items:center; justify-content:center; }
+.su-modal-backdrop{ position:absolute; inset:0; background: var(--backdrop-dim, rgba(0,0,0,0.72)); backdrop-filter: blur(3px); z-index:0; }
+.su-modal{ position:relative; width:min(720px, 92vw); max-height:88vh; overflow:auto;
+  background: var(--panel-solid, rgba(2,6,23,0.98)); border:1px solid var(--panel-border);
+  border-radius: var(--radius-lg); box-shadow: var(--shadow-strong, 0 10px 30px rgba(0,0,0,.5)); color: var(--ink); z-index:1; }
+.su-modal-header{ display:flex; align-items:center; justify-content:space-between; padding:14px 16px; border-bottom:1px solid var(--panel-border); }
+.su-modal-title{ font-weight:800; font-size:18px; letter-spacing:0.3px; }
+.su-modal-body{ padding:16px; display:flex; flex-direction:column; gap:18px; }
+.su-modal-actions{ display:flex; justify-content:flex-end; gap:8px; padding:12px 16px; border-top:1px solid var(--panel-border); }
+.su-modal-section{ display:flex; flex-direction:column; gap:10px; }
+.su-modal-section-title{ font-weight:700; color: var(--ink-dim); font-size:13px; text-transform:uppercase; letter-spacing:.4px; }
+
+/* Icon-only button (big cog) */
+.su-iconbtn{ width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;background:transparent;border:none;border-radius:12px;color:var(--ink);cursor:pointer; }
+.su-iconbtn:hover{ background: rgba(255,255,255,0.08); }
+.su-iconbtn:active{ transform: translateY(0.5px); }
+
+/* Splash: image-only, fades in+out; content hides while visible */
+.su-splashWrap{
+  position: fixed; inset: 0; z-index: 900; display: flex; align-items: center; justify-content: center;
+  background: var(--bg, #0b1220); /* blank app background */
+  opacity: 0; transition: opacity 2s ease; pointer-events: none;
+}
+.su-splashWrap.is-visible{ opacity: 1; }
+.su-splashWrap.is-hiding{ opacity: 0; transition-duration: 1s; }
+.su-splashImg{ width: min(70vw, 420px); height: auto; display: block; image-rendering: auto; }
