@@ -9,12 +9,15 @@ function init(db) {
   db.serialize(() => {
     db.run('PRAGMA foreign_keys = ON');
 
+    // Displays now include orderIndex (for dashboard card order).
+    // If table already exists without that column, the migration below adds it.
     db.run(`
       CREATE TABLE IF NOT EXISTS displays (
         id TEXT PRIMARY KEY,
         name TEXT NOT NULL,
         activeSignId TEXT,
-        updatedAt INTEGER
+        updatedAt INTEGER,
+        orderIndex INTEGER DEFAULT 0
       )
     `);
 
@@ -34,6 +37,31 @@ function init(db) {
         FOREIGN KEY(displayId) REFERENCES displays(id) ON DELETE CASCADE
       )
     `);
+
+    // ---- lightweight migration: add displays.orderIndex if missing, then backfill ----
+    db.all("PRAGMA table_info(displays)", (err, cols) => {
+      if (err) {
+        console.warn("PRAGMA table_info(displays) failed:", err);
+        return;
+      }
+      const hasOrderIndex = Array.isArray(cols) && cols.some(c => c.name === 'orderIndex');
+      if (!hasOrderIndex) {
+        db.run("ALTER TABLE displays ADD COLUMN orderIndex INTEGER DEFAULT 0", (e) => {
+          if (e && !String(e).includes('duplicate column name')) {
+            console.warn("ALTER TABLE displays ADD COLUMN orderIndex failed:", e);
+            return;
+          }
+          // Backfill deterministic order: by updatedAt ASC (oldest first)
+          db.all("SELECT id FROM displays ORDER BY updatedAt ASC", (e2, rows) => {
+            if (e2 || !rows) return;
+            rows.forEach((r, idx) => {
+              db.run("UPDATE displays SET orderIndex = ? WHERE id = ?", [idx, r.id]);
+            });
+          });
+        });
+      }
+    });
+    // ------------------------------------------------------------------------------
   });
 }
 

@@ -30,15 +30,35 @@ export function DisplaySign() {
   };
 
   useEffect(() => {
-    fetch(`/api/displays/${displayId}/active`)
-      .then((r) => r.json())
-      .then((data) => setSign(data.sign || null));
+    let alive = true;
 
+    const fetchActive = () =>
+      fetch(`/api/displays/${displayId}/active`)
+        .then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.status))))
+        .then((data) => { if (alive) setSign(data.sign || null); })
+        .catch((e) => console.error("fetch active failed:", e));
+
+    // Initial fetch + quick retry (covers slow warm-ups)
+    fetchActive().then(() => setTimeout(fetchActive, 400));
+
+    // Live update from sockets
     const onPlay = (payload) => {
       if (payload.displayId === displayId) setSign(payload.sign || null);
     };
     socket.on("display_play", onPlay);
-    return () => socket.off("display_play", onPlay);
+
+    // Refresh when tab becomes visible or window gains focus
+    const onFocus = () => fetchActive();
+    const onVis = () => { if (document.visibilityState === "visible") fetchActive(); };
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onVis);
+
+    return () => {
+      alive = false;
+      socket.off("display_play", onPlay);
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onVis);
+    };
   }, [displayId]);
 
   useEffect(() => {
