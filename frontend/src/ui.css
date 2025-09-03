@@ -524,3 +524,36 @@ img.su-logo {
 .su-splashWrap.is-visible{ opacity: 1; }
 .su-splashWrap.is-hiding{ opacity: 0; transition-duration: 1s; }
 .su-splashImg{ width: min(70vw, 420px); height: auto; display: block; image-rendering: auto; }
+
+/* Small numeric input in Settings > Display */
+.su-number{
+  width: 52px;
+  text-align: right;
+  padding: 6px 8px;
+  background: transparent;
+  color: var(--ink);
+  border: 1px solid var(--panel-border);
+  border-radius: 10px;
+  font-size: 14px;
+}
+.su-number:disabled{ opacity: .6; }
+
+:root { --su-bg: #000; }
+html, body, #root {
+  background: var(--su-bg) !important;
+  height: 100%;
+}
+html, body { overscroll-behavior: none; }
+
+/* Numeric input for Settings > Display */
+.su-number{
+  width: 52px;
+  text-align: right;
+  padding: 6px 8px;
+  background: transparent;
+  color: var(--ink);
+  border: 1px solid var(--panel-border);
+  border-radius: 10px;
+  font-size: 14px;
+}
+.su-number:disabled{ opacity: .6; }

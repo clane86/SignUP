@@ -2,48 +2,44 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+
     <link rel="icon" href="%PUBLIC_URL%/favicon.ico" />
-    <link rel="icon" type="image/png" sizes="32x32" href="%PUBLIC_URL%/favicon-32.png" />
-    <link rel="icon" type="image/png" sizes="16x16" href="%PUBLIC_URL%/favicon-16.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <!-- old color 
-     <meta name="theme-color" content="#000000" />
-  -->
-     <meta name="theme-color" content="#111827" />
-     <meta
-      name="description"
-      content="Web site created using create-react-app"
-    />
+    <!-- Default theme; will be overridden at runtime and prepaint script below -->
+    <meta name="theme-color" content="#000000" />
+
+    <!-- iOS PWA (standalone) helpers -->
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="SignUP" />
     <link rel="apple-touch-icon" sizes="180x180" href="%PUBLIC_URL%/apple-touch-icon.png" />
-    <!--
-      manifest.json provides metadata used when your web app is installed on a
-      user's mobile device or desktop. See https://developers.google.com/web/fundamentals/web-app-manifest/
-    -->
-    <link rel="manifest" href="%PUBLIC_URL%/site.webmanifest" />
-    <!--
-      Notice the use of %PUBLIC_URL% in the tags above.
-      It will be replaced with the URL of the `public` folder during the build.
-      Only files inside the `public` folder can be referenced from the HTML.
 
-      Unlike "/favicon.ico" or "favicon.ico", "%PUBLIC_URL%/favicon.ico" will
-      work correctly both with client-side routing and a non-root public URL.
-      Learn how to configure a non-root public URL by running `npm run build`.
-    -->
-    <title>React App</title>
+    <!-- Keep using your existing manifest -->
+    <link rel="manifest" href="%PUBLIC_URL%/site.webmanifest" />
+
+    <title>SignUP</title>
+
+    <!-- Root prepaint: ensure *no white flash/shelf* on iOS PWA first paint -->
+    <style>
+      :root { --su-bg: #000; }
+      html, body, #root { background: var(--su-bg) !important; height: 100%; }
+      html, body { margin: 0; overscroll-behavior: none; }
+    </style>
+    <script>
+      (function () {
+        try {
+          // Use last known sign bg to paint BEFORE React mounts
+          var last = localStorage.getItem("su_last_bg") || "#000000";
+          document.documentElement.style.setProperty("--su-bg", last);
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute("content", last);
+        } catch (_) {}
+      })();
+    </script>
   </head>
   <body>
     <noscript>You need to enable JavaScript to run this app.</noscript>
     <div id="root"></div>
-    <!--
-      This HTML file is a template.
-      If you open it directly in the browser, you will see an empty page.
-
-      You can add webfonts, meta tags, or analytics to this file.
-      The build step will place the bundled scripts into the <body> tag.
-
-      To begin the development, run `npm start` or `yarn start`.
-      To create a production bundle, use `npm run build` or `yarn build`.
-    -->
   </body>
 </html>

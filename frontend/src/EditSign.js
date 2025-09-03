@@ -19,6 +19,10 @@ function setLsBool(key, val) {
   localStorage.setItem(key, val ? "1" : "0");
   window.dispatchEvent(new CustomEvent("su:settings_updated", { detail: { [key]: val } }));
 }
+function setLsNum(key, num) {
+  localStorage.setItem(key, String(num));
+  window.dispatchEvent(new CustomEvent("su:settings_updated", { detail: { [key]: num } }));
+}
 
 // Error boundary to avoid blank page on editor crash
 class Boundary extends React.Component {
@@ -34,7 +38,6 @@ class Boundary extends React.Component {
 function SafeEditor({ value, onChange }) {
   const [RQuill, setRQuill] = useState(null);
   const [failed, setFailed] = useState(false);
-
   useEffect(() => {
     let alive = true;
     import("react-quill")
@@ -42,7 +45,6 @@ function SafeEditor({ value, onChange }) {
       .catch((e) => { console.error("react-quill load failed:", e); if (alive) setFailed(true); });
     return () => { alive = false; };
   }, []);
-
   if (failed) {
     return (
       <textarea
@@ -68,9 +70,14 @@ export function EditSign() {
 
   const [activeSignId, setActiveSignId] = useState(null);
 
-  // Shared settings local mirrors (persisted in localStorage)
+  // Shared settings mirrors
   const [hideSearch, setHideSearch] = useState(() => lsBool("su_hide_search", true));
   const [followPlay, setFollowPlay] = useState(() => lsBool("su_follow_play", true));
+  const [cursorHide, setCursorHide] = useState(() => lsBool("su_cursor_hide_enabled", true));
+  const [cursorSecs, setCursorSecs] = useState(() => {
+    const v = parseInt(localStorage.getItem("su_cursor_hide_secs") || "3", 10);
+    return isFinite(v) ? Math.max(1, Math.min(99, v)) : 3;
+  });
 
   // new-sign controls
   const [newSignName, setNewSignName] = useState("");
@@ -94,11 +101,21 @@ export function EditSign() {
     const onStorage = (e) => {
       if (e.key === "su_hide_search") setHideSearch(e.newValue === null ? true : e.newValue === "1");
       if (e.key === "su_follow_play") setFollowPlay(e.newValue === null ? true : e.newValue === "1");
+      if (e.key === "su_cursor_hide_enabled") setCursorHide(e.newValue === "1");
+      if (e.key === "su_cursor_hide_secs") {
+        const v = parseInt(e.newValue || "3", 10);
+        if (isFinite(v)) setCursorSecs(Math.max(1, Math.min(99, v)));
+      }
     };
     const onCustom = (e) => {
       const d = e.detail || {};
       if ("su_hide_search" in d) setHideSearch(!!d.su_hide_search);
       if ("su_follow_play" in d) setFollowPlay(!!d.su_follow_play);
+      if ("su_cursor_hide_enabled" in d) setCursorHide(!!d.su_cursor_hide_enabled);
+      if ("su_cursor_hide_secs" in d) {
+        const v = parseInt(d.su_cursor_hide_secs, 10);
+        if (isFinite(v)) setCursorSecs(Math.max(1, Math.min(99, v)));
+      }
     };
     window.addEventListener("storage", onStorage);
     window.addEventListener("su:settings_updated", onCustom);
@@ -310,28 +327,16 @@ export function EditSign() {
   }
 
   const handleAddEnter = (e) => {
-    if (e.key === "Enter") {
-      e.preventDefault();
-      addSign();
-    }
+    if (e.key === "Enter") { e.preventDefault(); addSign(); }
   };
 
   const activeSign = playlist.find(s => s.id === activeSignId) || null;
 
-  // Settings handlers (persist + notify)
-  const toggleHideSearch = (nextHidden) => {
-    setHideSearch(nextHidden);
-    setLsBool("su_hide_search", nextHidden);
-  };
-  const toggleFollowPlay = (val) => {
-    setFollowPlay(val);
-    setLsBool("su_follow_play", val);
-  };
-  const afterRestore = () => window.location.reload();
-  const resetSplash = () => {
-    sessionStorage.removeItem("su_splash_shown");
-    alert("Splash will show next time you visit the Dashboard.");
-  };
+  // Settings handlers
+  const toggleHideSearch = (nextHidden) => { setHideSearch(nextHidden); setLsBool("su_hide_search", nextHidden); };
+  const toggleFollowPlay = (val) => { setFollowPlay(val); setLsBool("su_follow_play", val); };
+  const toggleCursorHide = (val) => { setCursorHide(val); setLsBool("su_cursor_hide_enabled", val); };
+  const changeCursorSecs = (n) => { const c = Math.max(1, Math.min(99, n || 3)); setCursorSecs(c); setLsNum("su_cursor_hide_secs", c); };
 
   return (
     <div className="su-page">
@@ -347,7 +352,7 @@ export function EditSign() {
               <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                    strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z"/>
-                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06A2 2 0 1 1 7.04 3.3l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c0 .66.39 1.26 1 1.51.2.09.42.13.64.13H21a 2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a 2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1z"/>
               </svg>
             </button>
           </div>
@@ -381,7 +386,6 @@ export function EditSign() {
             />
           </div>
           <button className="su-btn" onClick={addSign}>Add to Playlist</button>
-          <Link className="su-btn su-btn-blue" to={`/mobile/${display.id}`}>Mobile Switcher</Link>
           <Link className="su-btn su-btn-blue" to={`/display/${display.id}`}>Open Display</Link>
           <Link className="su-btn-ghost" to="/">Back to Dashboard</Link>
         </div>
@@ -407,9 +411,28 @@ export function EditSign() {
                   boxShadow: isActive ? "0 0 0 1px rgba(34,197,94,0.35) inset" : "none",
                 }}
                 draggable
-                onDragStart={onDragStart(idx)}
-                onDragOver={onDragOver(idx)}
-                onDragEnd={onDragEnd}
+                onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; }}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  const arr = [...playlist];
+                  const from = idx;
+                  const over = Number(e.currentTarget.dataset.over || idx);
+                  if (from === over) return;
+                  const [moved] = arr.splice(from, 1);
+                  arr.splice(over, 0, moved);
+                  setPlaylist(arr);
+                  e.currentTarget.dataset.over = String(over);
+                }}
+                onDragEnd={async () => {
+                  const orderIds = playlist.map((s2) => s2.id);
+                  try {
+                    await fetch(`/api/displays/${displayId}/reorder`, {
+                      method: "POST",
+                      headers: { "Content-Type":"application/json" },
+                      body: JSON.stringify({ order: orderIds }),
+                    });
+                  } catch (e) { console.error("Reorder persist failed:", e); }
+                }}
               >
                 <div className="su-row" style={{ alignItems: "center" }}>
                   <span style={{ userSelect: "none", marginRight: 10 }}>⋮⋮</span>
@@ -419,23 +442,23 @@ export function EditSign() {
                   </div>
                 </div>
                 <div className="su-row">
-                  <button className="su-btn su-btn-blue" onClick={() => playSign(s)}>Play</button>
-                  <button className="su-btn-ghost" onClick={() => selectForEdit(s)}>Edit</button>
-                  <button className="su-btn-ghost" style={{ borderColor:"#7f1d1d", color:"#fecaca" }} onClick={() => deleteSign(s)}>Delete</button>
+                  <button className="su-btn su-btn-blue" onClick={() => { setActiveIdHighlight(s.id); fetch(`/api/displays/${displayId}/play/${s.id}`, { method: "POST" }); if (followPlay) setActiveSignId(s.id);} }>Play</button>
+                  <button className="su-btn-ghost" onClick={() => setActiveSignId(s.id)}>Edit</button>
+                  <button className="su-btn-ghost" style={{ borderColor:"#7f1d1d", color:"#fecaca" }} onClick={async () => { if (!window.confirm(`Delete sign "${s.name}"?`)) return; await fetch(`/api/displays/${displayId}/signs/${s.id}`, { method: "DELETE" }); if (activeSignId === s.id) setActiveSignId(null); if (activeIdHighlight === s.id) setActiveIdHighlight(null); }}>Delete</button>
                 </div>
               </div>
             );
           })}
         </div>
 
-        {activeSign && (
+        {activeSignId && (
           <h2 className="su-title su-center" style={{ marginTop: 6, marginBottom: 8 }}>
-            Edit Sign: {activeSign.name}
+            Edit Sign: {(playlist.find(s=>s.id===activeSignId)||{}).name}
           </h2>
         )}
 
         {/* Editor */}
-        {activeSign ? (
+        {activeSignId ? (
           <>
             <div className="su-controls-row">
               <div className="su-group">
@@ -467,27 +490,26 @@ export function EditSign() {
                 <span style={{ color: saveMsg.includes("fail") ? "crimson" : "lightgreen" }}>{saveMsg}</span>
               )}
             </div>
-
-            <div className="su-card-meta" style={{ marginTop: 6 }}>
-              Editing: <strong>{activeSign.name}</strong> (ID: {activeSign.signId})
-            </div>
           </>
         ) : (
           <div className="su-card-meta">Select a sign in the playlist to edit.</div>
         )}
 
-        {/* Shared Settings visible here too */}
         <SettingsDialog
           open={openSettings}
           onClose={()=>setOpenSettings(false)}
-          // Dashboard prefs (exposed here too)
+          // Dashboard
           hideSearch={hideSearch}
-          onToggleHideSearch={toggleHideSearch}
-          onResetSplash={resetSplash}
-          // Editor pref
+          onToggleHideSearch={(v)=>{ setHideSearch(v); setLsBool("su_hide_search", v); }}
+          // Editor
           followPlay={followPlay}
-          onToggleFollowPlay={toggleFollowPlay}
-          onAfterRestore={afterRestore}
+          onToggleFollowPlay={(v)=>{ setFollowPlay(v); setLsBool("su_follow_play", v); }}
+          // Display (NEW)
+          cursorHide={cursorHide}
+          cursorSecs={cursorSecs}
+          onToggleCursorHide={(v)=>{ setCursorHide(v); setLsBool("su_cursor_hide_enabled", v); }}
+          onChangeCursorSecs={(n)=>{ const c = Math.max(1, Math.min(99, n||3)); setCursorSecs(c); setLsNum("su_cursor_hide_secs", c); }}
+          onAfterRestore={() => window.location.reload()}
         />
       </div>
     </div>
