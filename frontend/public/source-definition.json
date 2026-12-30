@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "type": "json_poll",
+  "name": "Orlando temperature",
+  "url": "https://api.open-meteo.com/v1/forecast?latitude=28.54&longitude=-81.38&current=temperature_2m&temperature_unit=fahrenheit",
+  "intervalSec": 300,
+  "mappings": [
+    { "path": "current.temperature_2m", "key": "orlando_temp", "decimals": 0, "suffix": " °F" }
+  ]
+}

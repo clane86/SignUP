@@ -1307,6 +1307,49 @@ app.get("/api/variable-sources", (_req, res) => {
   });
 });
 
+// Definition files describe the existing JSON poller; preview never starts a poller.
+app.post("/api/source-definitions/preview", async (req, res) => {
+  const def = req.body;
+  const allowed = (object, fields) => object && typeof object === "object" &&
+    !Array.isArray(object) && Object.keys(object).every(key => fields.includes(key));
+  if (!allowed(def, ["schemaVersion", "type", "name", "url", "intervalSec", "mappings"]) ||
+      def.schemaVersion !== 1 || def.type !== "json_poll" ||
+      typeof def.name !== "string" || !def.name.trim() ||
+      !Number.isInteger(def.intervalSec) || def.intervalSec < 10 || def.intervalSec > 86400 ||
+      !Array.isArray(def.mappings) || !def.mappings.length) {
+    return res.status(400).json({ error: "Expected a version 1 JSON polling definition. Check the template and polling interval (10–86400 seconds)." });
+  }
+  let url;
+  try { url = new URL(def.url); } catch {}
+  if (!url || !["http:", "https:"].includes(url.protocol) || url.username || url.password) {
+    return res.status(400).json({ error: "Enter an HTTP or HTTPS feed URL without embedded credentials." });
+  }
+  const keys = new Set();
+  for (const m of def.mappings) {
+    if (!allowed(m, ["key", "path", "prefix", "suffix", "decimals"]) ||
+        typeof m.key !== "string" || !m.key || sanitizeVariableKey(m.key) !== m.key || keys.has(m.key) ||
+        typeof m.path !== "string" || !m.path.trim() ||
+        [m.prefix, m.suffix].some(v => v !== undefined && typeof v !== "string") ||
+        (m.decimals !== undefined && (!Number.isInteger(m.decimals) || m.decimals < 0 || m.decimals > 6))) {
+      return res.status(400).json({ error: "Each mapping needs a unique variable key, a field path and valid formatting." });
+    }
+    keys.add(m.key);
+  }
+  try {
+    const response = await fetch(url, { signal: AbortSignal.timeout(8000) });
+    if (!response.ok) throw new Error("Feed returned HTTP " + response.status);
+    const data = await response.json();
+    const values = def.mappings.map(m => {
+      const raw = getJsonPathValue(data, m.path);
+      if (raw == null || !["string", "number", "boolean"].includes(typeof raw)) throw new Error("Expected a text, numeric or boolean value at " + m.path);
+      return { key: m.key, value: formatMappedValue(raw, m) };
+    });
+    res.json({ values });
+  } catch (err) {
+    res.status(422).json({ error: "Preview failed: " + err.message });
+  }
+});
+
 app.post("/api/variable-sources", (req, res) => {
   const name = String(req.body?.name || "Untitled Source").trim();
   const type = String(req.body?.type || "json_poll").trim();

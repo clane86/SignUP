@@ -1,3 +1,4 @@
+import SourceDefinitionImport from "./SourceDefinitionImport";
 // frontend/src/Dashboard.js
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
@@ -1275,6 +1276,7 @@ export function Dashboard() {
                           >
                             Time
                           </button>
+                          <button className="su-btn-ghost" type="button" onClick={() => setSourcePresetType(sourcePresetType === "import" ? "" : "import")}>Import definition</button>
                           {showAdvancedSources && (
                             <button className="su-btn-ghost" onClick={addSource} type="button">
                               New Advanced Source
@@ -1282,6 +1284,11 @@ export function Dashboard() {
                           )}
                         </div>
 
+                        {sourcePresetType === "import" && <SourceDefinitionImport onInstalled={() => {
+                          setSourcePresetType("");
+                          setSourcesMsg("Source enabled");
+                          loadSources();
+                        }} />}
                         {sourcePresetType === "weather" && (
                           <div style={{ borderTop: "1px solid rgba(255,255,255,0.08)", paddingTop: 12 }}>
                             <div className="su-controls-row" style={{ marginBottom: 8 }}>
