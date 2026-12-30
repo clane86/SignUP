@@ -11,6 +11,12 @@ Use this repository for development, review and tagged releases. This roadmap re
 | NexGen browser prototype | Separate Docker lab based on March source. Hour fill and break countdown verified in a browser. Stale handling and timing corrections checked with simulated samples. Hardware output pending. |
 | Other experiments | Review the signup frontend repository, August backup and Companion project for unique changes. Keep data files, credentials and station uploads out of feature imports. |
 
+## Companion baseline, December 29, 2026
+
+The local Companion module checkout identifies itself as version 0.8.0. On the March lab (port 5175), a client verified remote-control display and sign discovery, replayed the active hour-fill and break-clock signs, received Socket.IO `display_play` with the expected display and sign IDs, and confirmed the resulting status. This checks the protocol used by the module. Actual saved studio buttons and feedback indicators still need a rehearsal.
+
+On the local stable instance (port 5174), GET `/api/rc/v1/displays` returned HTML. Its matching source exposes older routes including POST `/api/displays/:displayId/play/:id`. Identify a representative existing studio button's action and selectors, and exercise that path on staging with the same IDs before promotion. The lab checks above cover the newer remote-control endpoints only.
+
 ## Delivery order
 
 1. **Protect studio operation.** Record deployed versions and prepare a restorable copy of SQLite data, configuration and assets. On a staging instance with copied data, verify existing display URLs, sign IDs, static text and saved Companion buttons. Exercise display/sign discovery, play, status and feedback with the installed Companion module. Repeat after each integration. A failed Companion check blocks studio rollout.
