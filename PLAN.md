@@ -17,6 +17,8 @@ The local Companion module checkout identifies itself as version 0.8.0. On the M
 
 On the local stable instance (port 5174), GET `/api/rc/v1/displays` returned HTML. Its matching source exposes older routes including POST `/api/displays/:displayId/play/:id`. Identify a representative existing studio button's action and selectors, and exercise that path on staging with the same IDs before promotion. The legacy play route also returned HTTP 200 on the March countdown test display, and its active sign row ID matched after replay.
 
+The studio button uses Play Sign and non-inverted Active Sign matches on the same display UUID and sign key, with black text on green for the active state. A dedicated March staging display exercised Blank → Break → Wrap → Blank via the remote play endpoint. For each Socket.IO play event, the local Companion module feedback callback returned true only for the selected key. This rehearsal used a staging UUID. Verify the original saved controls and preserved UUID on the migrated studio data before rollout.
+
 ## Delivery order
 
 1. **Protect studio operation.** Record deployed versions and prepare a restorable copy of SQLite data, configuration and assets. On a staging instance with copied data, verify existing display URLs, sign IDs, static text and saved Companion buttons. Exercise display/sign discovery, play, status and feedback with the installed Companion module. Repeat after each integration. A failed Companion check blocks studio rollout.
