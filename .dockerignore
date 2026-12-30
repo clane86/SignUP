@@ -11,3 +11,5 @@
 !frontend/public/**
 !frontend/src
 !frontend/src/**
+!backend/countdowns
+!backend/countdowns/**

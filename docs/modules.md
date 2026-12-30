@@ -18,3 +18,9 @@ Proposed contract for the first implementation. Today the March prototype uses J
 ## Workflow
 
 Initially, add a module on a feature branch, review its fixtures, build and run it on staging, then ship it with a tagged release. Eventual upload into an installed release should use the same contract and declare the minimum host capabilities it needs.
+
+## Countdown sources in the browser build
+
+Register a token and a read function in backend/countdowns/index.js. Use the token in double braces in a sign message. The first registered token in message order selects the display's countdown. Readers return mode (active, idle, stale or unavailable). Fresh active and idle samples include age and staleAfter in seconds. Active samples also include seconds remaining at observation and fraction elapsed from 0 to 1. The server shares one polling loop per watched source. Countdown.js handles display timing for every registered source.
+
+The Booth adapter keeps the existing {{nexgen_break}} token and NEXGEN_FEED_URL setting. For a test instance, set COUNTDOWN_SIMULATOR=1, play a sign containing {{sim_break}}, and open /countdown-simulator for its controls. The simulated source starts Idle and resets to Idle on server restart.

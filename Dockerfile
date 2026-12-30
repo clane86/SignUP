@@ -10,6 +10,7 @@ WORKDIR /app/backend
 COPY backend/package*.json ./
 RUN npm ci --omit=dev --no-audit --no-fund
 COPY backend/server.js backend/db.js ./
+COPY backend/countdowns ./countdowns
 COPY --from=ui /build/build /app/frontend/build
 ENV PORT=3000 NODE_ENV=production
 CMD ["node","server.js"]

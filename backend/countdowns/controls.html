@@ -1,0 +1,17 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Break feed simulator</title>
+<style>body{background:#111820;color:#eef4fa;font:18px system-ui;max-width:36rem;margin:8vh auto;padding:1rem}button{font:inherit;padding:.8rem 1rem;margin:.25rem;border:0;border-radius:.4rem;cursor:pointer}output{display:block;margin-top:1rem}</style>
+<h1>Break feed simulator</h1><p>Open the simulated break sign alongside these controls.</p>
+<button data-action="start">Start 90-second break</button><button data-action="dropout">Drop feed for 8 seconds</button><button data-action="correct">Add 10 seconds</button><button data-action="idle">Send Idle</button>
+<output aria-live="polite"></output>
+<script>
+const messages = {start:"Break started.", dropout:"Feed dropped. It resumes automatically after 8 seconds.", correct:"End time moved 10 seconds later.", idle:"Idle sent."};
+document.addEventListener("click", async event => {
+  const action = event.target.dataset.action;
+  if (!action) return;
+  const output = document.querySelector("output");
+  try {
+    const response = await fetch("/api/countdown-simulator/"+action,{method:"POST"});
+    output.textContent = response.ok ? messages[action] : "Start a break first.";
+  } catch { output.textContent = "Could not reach the simulator."; }
+});
+</script></html>
