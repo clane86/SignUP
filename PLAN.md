@@ -30,6 +30,6 @@ The studio button uses Play Sign and non-inverted Active Sign matches on the sam
 
 ## Consolidation progress, December 30, 2026
 
-The integration/march-browser branch incorporates the eight application files changed between the stable revision and March 4d8bf6c, followed by the rehearsed NexGen browser changes. Source inspection confirms Weather and built-in Time preset flows, advanced source editing, and LED icon settings exist. Weather, Time, and physical LED rendering still need end-to-end checks.
+The integration/march-browser branch incorporates the eight application files changed between the stable revision and March 4d8bf6c, followed by the rehearsed NexGen browser changes. Source inspection confirms Weather and built-in Time preset flows, advanced source editing, and LED icon settings exist. The operator verified both built-in Time and external Weather on browser signs in the March feature lab. Physical LED rendering awaits a hardware session.
 
 For the browser prototype, set NEXGEN_FEED_URL to the Booth monitor's /live URL before starting Compose. Configure a JSON source mapping reading to nexgen_hour_fill for the hour-fill sign. Use {{nexgen_break}} in the countdown sign. The countdown is still a dedicated integration. The next development milestone is extracting its source and countdown renderer behind the module contract and proving reuse with a second fixture source.
