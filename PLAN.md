@@ -6,7 +6,7 @@ Use this repository for development, review and tagged releases. This roadmap re
 
 | Component | Evidence and status |
 | --- | --- |
-| Studio | Stable static text deployment. Studio Docker identifier: `c5c16771bfc5`. The matching local backend checkout is at Git revision `92a8892`. Record data mounts and the installed Companion version before migration. |
+| Studio | Stable static text deployment. Backend server.js SHA-256 prefix: `c5c16771bfc5`. The matching local backend checkout is at Git revision `92a8892`. Record data mounts and the installed Companion version before migration. |
 | March LED development | Local led-integration at 4d8bf6c descends from 92a8892. Contains source and LED tooling. Its original design was untracked. Audit differences and untracked files before importing application changes. |
 | NexGen browser prototype | Separate Docker lab based on March source. Hour fill and break countdown verified in a browser. Stale handling and timing corrections checked with simulated samples. Hardware output pending. |
 | Other experiments | Review the signup frontend repository, August backup and Companion project for unique changes. Keep data files, credentials and station uploads out of feature imports. |
@@ -35,3 +35,11 @@ The integration/march-browser branch incorporates the eight application files ch
 For the browser prototype, set NEXGEN_FEED_URL to the Booth monitor's /live URL before starting Compose. Configure a JSON source mapping reading to nexgen_hour_fill for the hour-fill sign. Use {{nexgen_break}} in the countdown sign. The Booth adapter and optional simulated break feed now use the same source registry and browser countdown renderer. See the module guide for the sample contract and simulator controls.
 
 On December 30 the operator confirmed the simulated countdown sign behaved as expected in the port 5177 lab. The same lab also received a fresh Idle sample through the live Booth adapter. Previously observed live playback on port 5175 used the earlier renderer. The operator deferred observing an active real break on the consolidated renderer. Resume that check when convenient during a studio break.
+
+## Experiment inventory and definition import, December 30
+
+The operator verified the version 1 definition-file import in the dashboard lab. It supports previewing JSON fields and enabling a text variable source.
+
+The separate signupgpt5/SignUP working tree at c606de7 contains uncommitted browser media work: image/video signs, fit settings, overlay text, an assets drawer and a preview of unsaved edits at the target display aspect ratio. Preserve this checkout. Evaluate the browser media sign and editor preview separately from the March LED icon workflow before porting either feature. Their runtime behavior has not yet been verified.
+
+The SignUP-LED folder also contains a latest-code ZIP whose server.js and EditSign.js differ from the March checkout. Compare those source files before treating the archive as redundant. The older signup folder contains a small backend and a Create React App frontend. Its Archive.zip includes source files; the August backup folder currently contains only Finder metadata.
