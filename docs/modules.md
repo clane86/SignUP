@@ -1,6 +1,27 @@
 # Writing a SignUP source module
 
-Proposed contract for the first implementation. Today the March prototype uses JSON mappings for hour fill and a dedicated socket subscription and browser component for the countdown.
+SignUP currently accepts mapped text variables and registered browser countdown sources. Choose the output the sign needs, then follow the corresponding recipe below.
+
+## Map a field to text
+
+For a feed returning `{"board":{"message":"Studio ready"}}`, create a JSON polling source under Dashboard → Variables → Sources. Enter the feed URL and a refresh interval of at least 10 seconds. Add a mapping with path `board.message` and key `studio_message`. Run the source, check the value in Variables, and play a sign containing `{{studio_message}}`. The expected text is “Studio ready”. Use the same flow for a number with units by setting the mapping suffix. With a source error, inspect its last run status before treating a displayed value as current.
+
+## Add a countdown reader
+
+1. Add a reader under `backend/countdowns/`. It can be async. Translate the provider's units into seconds and return one of the samples below. Derive age from the time of observation when the upstream feed supplies it. Configure a timeout and respect the provider's rate limit.
+2. Register the function in the source map in `backend/countdowns/index.js`, for example `sources.set("event_timer", readEventTimer)`. Choose a unique key containing letters, digits or underscores. A watched reader can be called roughly twice per second. Cache upstream responses in the adapter when a provider requires slower polling, and advance the reported sample age on cached reads.
+3. Rebuild staging, add `{{event_timer}}` to a browser sign, and play it. Use these fixture samples to check the output. A text-only duration, if required, needs its own mapped variable.
+
+| Sample returned by the reader | Expected display |
+| --- | --- |
+| `{mode:"active", seconds:45, fraction:0.25, age:0, staleAfter:3}` | Start near 00:45.0 with the bar one quarter full. |
+| `{mode:"unavailable"}` or `{mode:"stale"}` during the break | Continue toward the last verified end time. |
+| Fresh active sample moving the projected end 10 seconds later | Adjust once to the later end and continue ticking. |
+| `{mode:"idle", age:0, staleAfter:3}` | Show Idle and clear the bar. |
+
+## Request a module
+
+“Build a SignUP integration for [source]. Here is a sample response: [redacted JSON]. Show [fields and units] on [browser sign or text output]. Update at [interval or event]. When data is late or missing, [desired behavior]. Use [credential environment variable if needed]. Provide a staging sign and example inputs that demonstrate normal operation, failure and recovery.”
 
 ## What to specify
 
