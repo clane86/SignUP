@@ -57,6 +57,7 @@ export function Dashboard() {
   const [newVariableValue, setNewVariableValue] = useState("");
   const [variablesMsg, setVariablesMsg] = useState("");
   const [confirmDeleteVariableKey, setConfirmDeleteVariableKey] = useState("");
+  const [countdownSources, setCountdownSources] = useState([]);
   const [sources, setSources] = useState([]);
   const [sourcesLoading, setSourcesLoading] = useState(false);
   const [sourcesMsg, setSourcesMsg] = useState("");
@@ -277,6 +278,7 @@ export function Dashboard() {
           }))
         : [];
       setSources(next);
+      setCountdownSources(data.countdowns || []);
       setConfirmDeleteSourceId("");
     } catch (e) {
       console.error("load sources:", e);
@@ -1403,10 +1405,17 @@ export function Dashboard() {
                         )}
                       </div>
 
+                      {countdownSources.map(({ key, name }) => (
+                        <div key={key} className="su-card" style={{ marginBottom: 12, padding: 14 }}>
+                          <div className="su-card-name">{name}</div>
+                          <div className="su-card-meta">Browser countdown · Configured on server</div>
+                          <code>{"{{" + key + "}}"}</code>
+                        </div>
+                      ))}
                       {sourcesLoading && !sources.length ? (
                         <div className="su-card-meta">Loading sources…</div>
                       ) : !sources.length ? (
-                        <div className="su-card-meta">No sources yet.</div>
+                        countdownSources.length ? null : <div className="su-card-meta">No sources yet.</div>
                       ) : sources.map((source, idx) => {
                         const sourceToken = source.id || `new-${idx}`;
                         const confirmDelete = confirmDeleteSourceId === sourceToken;

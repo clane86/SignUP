@@ -50,4 +50,10 @@ function connect(io) {
     });
   });
 }
-module.exports = { connect, sourceFor };
+function listConfigured() {
+  return [...sources.keys()]
+    .filter(key => key !== "nexgen_break" || process.env.NEXGEN_FEED_URL)
+    .map(key => ({ key, name: { nexgen_break: "NexGen Break Clock", sim_break: "Simulated Break Clock" }[key] || key }));
+}
+
+module.exports = { connect, sourceFor, listConfigured };

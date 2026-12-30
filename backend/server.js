@@ -1303,7 +1303,7 @@ app.delete("/api/variables/:key", (req, res) => {
 app.get("/api/variable-sources", (_req, res) => {
   getDb().all("SELECT * FROM variable_sources ORDER BY createdAt ASC, name ASC", [], (err, rows) => {
     if (err) return res.status(500).json({ error: "Database error" });
-    res.json({ sources: (rows || []).map(mapVariableSourceRow).filter(Boolean) });
+    res.json({ sources: (rows || []).map(mapVariableSourceRow).filter(Boolean), countdowns: countdowns.listConfigured() });
   });
 });
 
