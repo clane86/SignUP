@@ -530,6 +530,7 @@ function buildRenderedSignPayload(signRow, variables) {
     id: signRow.id,
     signId: signRow.signId,
     name: signRow.name,
+    blockTimer: /\{\{\s*nexgen_break\s*\}\}/.test(signRow.message || ""),
     message: renderRuntimeVariables(signRow.message, variables),
     textColor: signRow.textColor,
     bgColor: signRow.bgColor,
@@ -2138,7 +2139,42 @@ app.get("*", (req, res, next) => {
   res.sendFile(path.join(buildPath, "index.html"));
 });
 
+// One read-only feed for all browser signs displaying the break timer.
+let readingBreakFeed = false;
+async function pollBreakFeed() {
+  readingBreakFeed = true;
+  try {
+    while (io.sockets.adapter.rooms.has("nexgen_break_viewers")) {
+      const started = performance.now();
+      let snapshot = { mode: "unavailable" };
+      try {
+        const response = await fetch(process.env.NEXGEN_FEED_URL, { signal: AbortSignal.timeout(2200) });
+        if (!response.ok) throw new Error("Feed unavailable");
+        const { mode, seconds, fraction, age, staleAfter } = await response.json();
+        const sampleAge = age + (performance.now() - started) / 2000;
+        if (Number.isFinite(age) && age >= 0 && Number.isFinite(staleAfter) && staleAfter > 0 &&
+            (mode === "idle" || (mode === "active" && Number.isFinite(seconds) && seconds >= 0 &&
+              Number.isFinite(fraction) && fraction >= 0 && fraction <= 1))) {
+          snapshot = { mode, seconds, fraction, age: sampleAge, staleAfter };
+        } else if (mode === "stale") snapshot = { mode };
+      } catch {
+        // Viewers expire their previous sample during a stalled request.
+      }
+      io.to("nexgen_break_viewers").emit("nexgen_break_sample", snapshot);
+      await new Promise(resolve => setTimeout(resolve, Math.max(0, 500 - (performance.now() - started))));
+    }
+  } finally {
+    readingBreakFeed = false;
+  }
+}
+
 io.on("connection", (socket) => {
+  socket.on("watch_nexgen_break", () => {
+    if (!process.env.NEXGEN_FEED_URL) return;
+    socket.join("nexgen_break_viewers");
+    if (!readingBreakFeed) pollBreakFeed();
+  });
+  socket.on("leave_nexgen_break", () => socket.leave("nexgen_break_viewers"));
   getDb().all("SELECT * FROM displays ORDER BY orderIndex ASC, updatedAt DESC", [], (err, rows) => {
     if (!err) socket.emit("displays_update", mapDisplays(rows));
   });

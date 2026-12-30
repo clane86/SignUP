@@ -1,27 +1,15 @@
-# ---- build stage ----
-FROM node:16-bullseye AS builder
-WORKDIR /app
+FROM node:20-bullseye AS ui
+WORKDIR /build
+COPY frontend/package*.json frontend/.npmrc ./
+RUN npm ci --no-audit --no-fund
+COPY frontend ./
+RUN npm run build
 
-# Copy source
-COPY backend ./backend
-COPY frontend ./frontend
-
-# Install backend deps (prefer lockfile; fall back to install)
-RUN cd backend && (npm ci --omit=dev || npm install --omit=dev)
-
-# Install + build frontend (prefer lockfile; fall back to install)
-# .npmrc in frontend/ (legacy-peer-deps=true) will be honored automatically
-RUN cd frontend && (npm ci || npm install --legacy-peer-deps) && npm run build
-
-# ---- runtime stage ----
-FROM node:16-bullseye-slim
-ENV NODE_ENV=production
-WORKDIR /app
-
-# Copy backend and the built frontend
-COPY --from=builder /app/backend ./backend
-COPY --from=builder /app/frontend/build ./frontend/build
-
+FROM node:20-bullseye
 WORKDIR /app/backend
-EXPOSE 3000
-CMD ["node", "server.js"]
+COPY backend/package*.json ./
+RUN npm ci --omit=dev --no-audit --no-fund
+COPY backend/server.js backend/db.js ./
+COPY --from=ui /build/build /app/frontend/build
+ENV PORT=3000 NODE_ENV=production
+CMD ["node","server.js"]

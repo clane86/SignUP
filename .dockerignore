@@ -1,0 +1,13 @@
+**
+!Dockerfile
+!backend
+!backend/server.js
+!backend/db.js
+!backend/package*.json
+!frontend
+!frontend/package*.json
+!frontend/.npmrc
+!frontend/public
+!frontend/public/**
+!frontend/src
+!frontend/src/**
