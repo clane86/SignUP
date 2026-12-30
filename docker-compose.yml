@@ -6,6 +6,8 @@ services:
       - "5173:3000"   # host:container
     environment:
       NODE_ENV: production
+      PORT: "3000"
+      NEXGEN_FEED_URL: ${NEXGEN_FEED_URL:-}
       ADMIN_TOKEN: ${ADMIN_TOKEN}
 
   dev:
@@ -15,6 +17,8 @@ services:
     ports:
       - "5174:3000"   # host:container
     environment:
+      PORT: "3000"
+      NEXGEN_FEED_URL: ${NEXGEN_FEED_URL:-}
       ADMIN_TOKEN: ${ADMIN_TOKEN}
     volumes:
       - ./backend:/app/backend

@@ -26,3 +26,10 @@ The studio button uses Play Sign and non-inverted Active Sign matches on the sam
 3. **Deliver module support for browser and text.** Extract the NexGen-specific server and browser logic into a source adapter and a reusable countdown renderer. Keep existing variable substitution usable for text displays. Ship reviewed modules with the application. Prove reuse by adding a second source using the same output types without editing the renderer.
 4. **Rehearse and release.** Exercise normal, idle, outage and recovery scenarios alongside the studio instance. Rehearse database migration and rollback with copied studio data. Tag the tested commit and record the deployed image.
 5. **Extend after proof.** When a panel is available, verify text sizing, cadence and callbacks before declaring LED support. For module upload into installed releases, define the package manifest, compatible host versions, validation, activation and rollback. Begin with declarative mappings that the installed host already understands. Decide how executable adapters are trusted and isolated before supporting uploads of code.
+
+
+## Consolidation progress, December 30, 2026
+
+The integration/march-browser branch incorporates the eight application files changed between the stable revision and March 4d8bf6c, followed by the rehearsed NexGen browser changes. Source inspection confirms Weather and built-in Time preset flows, advanced source editing, and LED icon settings exist. Weather, Time, and physical LED rendering still need end-to-end checks.
+
+For the browser prototype, set NEXGEN_FEED_URL to the Booth monitor's /live URL before starting Compose. Configure a JSON source mapping reading to nexgen_hour_fill for the hour-fill sign. Use {{nexgen_break}} in the countdown sign. The countdown is still a dedicated integration. The next development milestone is extracting its source and countdown renderer behind the module contract and proving reuse with a second fixture source.
