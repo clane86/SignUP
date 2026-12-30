@@ -1,0 +1,20 @@
+# SignUP development roadmap
+
+Use this repository for development, review and tagged releases. This roadmap records priorities. The [March design](docs/march-design.md) preserves the detailed source and graphics specifications. The [module guide](docs/modules.md) records the proposed integration contract.
+
+## Baseline inventory
+
+| Component | Evidence and status |
+| --- | --- |
+| Studio | Older stable static text deployment. Local candidate revision 92a8892. Confirm running image, data mounts and Companion version before migration. |
+| March LED development | Local led-integration at 4d8bf6c descends from 92a8892. Contains source and LED tooling. Its original design was untracked. Audit differences and untracked files before importing application changes. |
+| NexGen browser prototype | Separate Docker lab based on March source. Hour fill and break countdown verified in a browser. Stale handling and timing corrections checked with simulated samples. Hardware output pending. |
+| Other experiments | Review the signup frontend repository, August backup and Companion project for unique changes. Keep data files, credentials and station uploads out of feature imports. |
+
+## Delivery order
+
+1. **Protect studio operation.** Record deployed versions and prepare a restorable copy of SQLite data, configuration and assets. On a staging instance with copied data, verify existing display URLs, sign IDs, static text and saved Companion buttons. Exercise display/sign discovery, play, status and feedback with the installed Companion module. Repeat after each integration. A failed Companion check blocks studio rollout.
+2. **Reconcile March development.** Compare March changes against main in reviewable batches. Check the preset wizard, Weather via JSON polling, built-in Time, advanced mapping, variable discovery and selective sign updates against the March design. Record verified, partial and missing behaviors. Review the PNG library and text/icon layouts separately. Physical Pi playback and callbacks require a hardware session.
+3. **Deliver module support for browser and text.** Extract the NexGen-specific server and browser logic into a source adapter and a reusable countdown renderer. Keep existing variable substitution usable for text displays. Ship reviewed modules with the application. Prove reuse by adding a second source using the same output types without editing the renderer.
+4. **Rehearse and release.** Exercise normal, idle, outage and recovery scenarios alongside the studio instance. Rehearse database migration and rollback with copied studio data. Tag the tested commit and record the deployed image.
+5. **Extend after proof.** When a panel is available, verify text sizing, cadence and callbacks before declaring LED support. For module upload into installed releases, define the package manifest, compatible host versions, validation, activation and rollback. Begin with declarative mappings that the installed host already understands. Decide how executable adapters are trusted and isolated before supporting uploads of code.
