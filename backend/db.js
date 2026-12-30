@@ -3,7 +3,7 @@ const fs = require("fs");
 const path = require("path");
 const sqlite3 = require("sqlite3").verbose();
 
-const DB_PATH = path.join(__dirname, "signup.db");
+const DB_PATH = path.join(process.env.SIGNUP_DATA_DIR || __dirname, "signup.db");
 
 let currentDb = null;
 

@@ -17,7 +17,7 @@ app.use(express.json());
 
 const PUBLIC_BASE_URL = String(process.env.SIGNUP_PUBLIC_BASE_URL || "").trim().replace(/\/+$/, "");
 
-const uploadDir = path.join(__dirname, "uploads");
+const uploadDir = path.join(process.env.SIGNUP_DATA_DIR || __dirname, "uploads");
 fs.mkdirSync(uploadDir, { recursive: true });
 const ledAssetDir = path.join(uploadDir, "led-assets");
 fs.mkdirSync(ledAssetDir, { recursive: true });

@@ -1,0 +1,23 @@
+name: Publish SignUP container
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+  packages: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and smoke test
+        run: |
+          docker build --label "org.opencontainers.image.source=https://github.com/clane86/SignUP" --label "org.opencontainers.image.revision=$GITHUB_SHA" -t "ghcr.io/clane86/signup:$GITHUB_REF_NAME" .
+          docker run -d --name smoke -p 127.0.0.1:5178:3000 "ghcr.io/clane86/signup:$GITHUB_REF_NAME"
+          curl -fsS --retry 10 --retry-connrefused http://127.0.0.1:5178/api/rc/v1/displays | jq -e 'type == "array"'
+      - name: Publish versioned image
+        env:
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$REGISTRY_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "ghcr.io/clane86/signup:$GITHUB_REF_NAME"

@@ -1,48 +1,31 @@
-# SignUP App
+# SignUP v2.0
 
-SignUP is a Dockerized Node + React application designed to manage and display signs in a browser-based interface. It allows creating, editing, displaying, renaming, and deleting sign content in real-time.
+SignUP runs browser signs, switches them from Companion, and displays live API data and countdowns. Use this repository's main branch for development. See the [roadmap](PLAN.md) and [source module guide](docs/modules.md).
 
-## 🚀 Features
-- Dashboard to view all signs
-- Fullscreen viewer for each sign
-- Rich-text editor using `react-quill`
-- Real-time updates with Socket.IO
-- Clean Docker multistage build
+## Unraid installation
 
-## 🛠 Tech Stack
-- Node.js + Express (backend)
-- React (frontend, React 18)
-- React Quill (v1.3.5)
-- Docker
+In Docker → Add Container, use these settings on a 64-bit Intel or AMD server.
 
-## 🧪 Local Development
-To build and run the app with Docker:
+| Setting | Value |
+| --- | --- |
+| Repository | `ghcr.io/clane86/signup:v2.0` |
+| Network | Bridge |
+| Container port | `3000/tcp`, mapped to an available host port |
+| Path (read/write) | `/mnt/user/appdata/signup-v2` on Unraid → `/data` in container |
+| Variable | `SIGNUP_DATA_DIR=/data` |
+| Optional variable | `NEXGEN_FEED_URL` = Booth PC monitor URL ending in `/live`, reachable from the container |
 
-```bash
-docker build -t signup-app:latest .
-docker run -d --name signup-app -p 3000:3000 signup-app:latest
+Open the Unraid host and chosen port in a browser. The appdata mount stores the SQLite database and uploads across updates. The NexGen countdown uses `{{nexgen_break}}`. For hour fill, configure a JSON polling source mapping the Booth feed's `reading` field to `nexgen_hour_fill`. Use `{{nexgen_hour_fill}}` on the sign.
+
+## Upgrade and rollback
+
+Download a fresh database backup from the old dashboard. Keep the old container and its appdata. Start v2 with a separate appdata directory and host port, then restore the backup in v2. Copy any existing uploads into the new data directory's uploads folder. Verify display IDs, sign switching and Companion feedback. For cutover, stop the old container and give v2 its previous host port. To roll back, stop v2 and restart the old container on its original port and appdata.
+
+## Development
+
+Open a clone of this repository in Codex. Build and run a local instance with:
+
+```sh
+docker build -t signup-dev .
+docker run --rm -p 127.0.0.1:5178:3000 -e SIGNUP_DATA_DIR=/data -v signup-dev-data:/data signup-dev
 ```
-
-Then visit: `http://localhost:3000`
-
-## 📁 Project Structure
-```
-/frontend         # React frontend
-/backend          # Express backend
-/frontend/build   # Built static assets (auto-generated)
-/Dockerfile       # Multistage build file
-```
-
-## 🔖 Tags
-This version represents the **alpha build** of the application, confirmed to work with:
-- React 18.2.0
-- react-quill 1.3.5
-- Patched AJV dependencies for compatibility
-
-## ⚠️ Notes
-- `web-vitals` removed to fix build
-- `ajv` pinned to 8.12.0 to prevent terser-webpack-plugin failure
-- Requires Docker 20+ and Node 20+
-
-## 📄 License
-MIT or custom — your choice.
