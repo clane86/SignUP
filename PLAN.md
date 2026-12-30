@@ -6,7 +6,7 @@ Use this repository for development, review and tagged releases. This roadmap re
 
 | Component | Evidence and status |
 | --- | --- |
-| Studio | Older stable static text deployment. Local candidate revision 92a8892. Confirm running image, data mounts and Companion version before migration. |
+| Studio | Stable static text deployment. Studio Docker identifier: `c5c16771bfc5`. The matching local backend checkout is at Git revision `92a8892`. Record data mounts and the installed Companion version before migration. |
 | March LED development | Local led-integration at 4d8bf6c descends from 92a8892. Contains source and LED tooling. Its original design was untracked. Audit differences and untracked files before importing application changes. |
 | NexGen browser prototype | Separate Docker lab based on March source. Hour fill and break countdown verified in a browser. Stale handling and timing corrections checked with simulated samples. Hardware output pending. |
 | Other experiments | Review the signup frontend repository, August backup and Companion project for unique changes. Keep data files, credentials and station uploads out of feature imports. |
