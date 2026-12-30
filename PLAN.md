@@ -15,7 +15,7 @@ Use this repository for development, review and tagged releases. This roadmap re
 
 The local Companion module checkout identifies itself as version 0.8.0. On the March lab (port 5175), a client verified remote-control display and sign discovery, replayed the active hour-fill and break-clock signs, received Socket.IO `display_play` with the expected display and sign IDs, and confirmed the resulting status. This checks the protocol used by the module. Actual saved studio buttons and feedback indicators still need a rehearsal.
 
-On the local stable instance (port 5174), GET `/api/rc/v1/displays` returned HTML. Its matching source exposes older routes including POST `/api/displays/:displayId/play/:id`. Identify a representative existing studio button's action and selectors, and exercise that path on staging with the same IDs before promotion. The lab checks above cover the newer remote-control endpoints only.
+On the local stable instance (port 5174), GET `/api/rc/v1/displays` returned HTML. Its matching source exposes older routes including POST `/api/displays/:displayId/play/:id`. Identify a representative existing studio button's action and selectors, and exercise that path on staging with the same IDs before promotion. The legacy play route also returned HTTP 200 on the March countdown test display, and its active sign row ID matched after replay.
 
 ## Delivery order
 
