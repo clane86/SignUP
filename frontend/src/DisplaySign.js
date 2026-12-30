@@ -57,6 +57,7 @@ export function DisplaySign() {
   // Fetch current active sign + live updates
   useEffect(() => {
     let alive = true;
+    let pollTimer = null;
 
     const fetchActive = () =>
       fetch(`/api/displays/${displayId}/active`)
@@ -64,23 +65,45 @@ export function DisplaySign() {
         .then((data) => { if (alive) setSign(data.sign || null); })
         .catch((e) => console.error("fetch active failed:", e));
 
-    fetchActive().then(() => setTimeout(fetchActive, 400));
+    const resetPoll = () => {
+      if (pollTimer) window.clearInterval(pollTimer);
+      const hidden = document.visibilityState === "hidden";
+      pollTimer = window.setInterval(fetchActive, hidden ? 1500 : 1000);
+    };
+
+    socket.connect();
+
+    fetchActive().then(() => {
+      if (!alive) return;
+      resetPoll();
+    });
 
     const onPlay = (payload) => {
       if (payload.displayId === displayId) setSign(payload.sign || null);
     };
+    const onSocketReady = () => fetchActive();
     socket.on("display_play", onPlay);
+    socket.on("connect", onSocketReady);
+    socket.on("reconnect", onSocketReady);
 
     const onFocus = () => fetchActive();
-    const onVis = () => { if (document.visibilityState === "visible") fetchActive(); };
+    const onVis = () => {
+      fetchActive();
+      if (alive) resetPoll();
+    };
     window.addEventListener("focus", onFocus);
     document.addEventListener("visibilitychange", onVis);
+    window.addEventListener("pageshow", onFocus);
 
     return () => {
       alive = false;
+      if (pollTimer) window.clearInterval(pollTimer);
       socket.off("display_play", onPlay);
+      socket.off("connect", onSocketReady);
+      socket.off("reconnect", onSocketReady);
       window.removeEventListener("focus", onFocus);
       document.removeEventListener("visibilitychange", onVis);
+      window.removeEventListener("pageshow", onFocus);
     };
   }, [displayId]);
 
